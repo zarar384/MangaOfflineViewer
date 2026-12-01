@@ -99,15 +99,27 @@ export class ChaptersRepository {
       .count();
   }
 
-  async getNextOrder(tabId: number): Promise<number> {
-    const chapters = await db.chapters
-      .where('tabId')
-      .equals(tabId)
-      .sortBy('order');
+  async addNext(tabId: number, chapterLabel: string): Promise<number> {
+    // calculate the order and insert in one transaction to avoid duplicate orders
+    return db.transaction('rw', db.tabs, db.chapters, async () => {
+      // don't add a chapter to a manga that has been deleted
+      if (!await db.tabs.get(tabId)) throw new Error(`Tab with id ${tabId} not found`);
 
-    if (!chapters.length) return 1;
-
-    return chapters[chapters.length - 1].order + 1;
+      const last = await db.chapters
+        .where('[tabId+order]')
+        .between([tabId, Dexie.minKey], [tabId, Dexie.maxKey], true, true)
+        .last();
+      const order = (last?.order ?? 0) + 1;
+      const now = Date.now();
+      
+      return db.chapters.add({
+        tabId,
+        title: `${chapterLabel} ${order}`,
+        order,
+        createdAt: now,
+        updatedAt: now
+      });
+    });
   }
 
   async getNextChapter(currentChapterId: number): Promise<Chapter | undefined> {

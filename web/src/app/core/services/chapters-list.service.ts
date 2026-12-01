@@ -21,6 +21,9 @@ export class ChaptersListService {
 
   private mangaId: number | null = null;
   private reloadToken = 0;
+  
+  // keep track of additions even if the user switches manga
+  private readonly addingIds = signal<ReadonlySet<number>>(new Set());
 
   constructor(
     private chaptersRepo: ChaptersRepository,
@@ -68,17 +71,27 @@ export class ChaptersListService {
     }
   }
 
+  isAdding(id: number | null): boolean {
+    return id !== null && this.addingIds().has(id);
+  }
+
   async addChapter() {
-    if (!this.mangaId) return;
-    const order = await this.chaptersRepo.getNextOrder(this.mangaId);
-    await this.chaptersRepo.add({
-      tabId: this.mangaId,
-      title: `${this.langService.translate('chapter')} ${order}`,
-      order,
-      createdAt: Date.now(),
-      updatedAt: Date.now()
-    });
-    await this.reload();
+    const id = this.mangaId;
+    if (!id || this.isAdding(id)) return;
+
+    // block repeated additions for this manga before starting the async work
+    this.addingIds.update(ids => new Set(ids).add(id));
+    try {
+      await this.chaptersRepo.addNext(id, this.langService.translate('chapter'));
+      // don't reload a different manga after navigation
+      if (this.mangaId === id) await this.reload();
+    } finally {
+      this.addingIds.update(ids => {
+        const remaining = new Set(ids);
+        remaining.delete(id);
+        return remaining;
+      });
+    }
   }
 
   /**

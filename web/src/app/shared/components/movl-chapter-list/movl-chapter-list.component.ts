@@ -25,9 +25,13 @@ export class ChapterListComponent {
 
   get chapters() { return this.listService.displayChapters; }
 
-  addChapter() {
+  async addChapter() {
     if (this.disabled()) return;
 
-    this.listService.addChapter();
+    try {
+      await this.listService.addChapter();
+    } catch (error) {
+      console.error('Error adding chapter', error);
+    }
   }
 }
