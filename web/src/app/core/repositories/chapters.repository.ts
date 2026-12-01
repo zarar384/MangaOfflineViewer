@@ -68,9 +68,11 @@ export class ChaptersRepository {
   }
 
   async delete(id: number): Promise<void> {
-    await db.pages.where('chapterId').equals(id).delete();
-    await db.bookmarks.where('chapterId').equals(id).delete();
-    await db.chapters.delete(id);
+    await db.transaction('rw', db.pages, db.bookmarks, db.chapters, async () => {
+      await db.pages.where('chapterId').equals(id).delete();
+      await db.bookmarks.where('chapterId').equals(id).delete();
+      await db.chapters.delete(id);
+    });
   }
 
   async deleteByTab(tabId: number): Promise<void> {
