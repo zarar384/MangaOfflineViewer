@@ -152,23 +152,30 @@ export class ChaptersRepository {
   async reorder(tabId: number, reordered: Chapter[]): Promise<void> {
 
     await db.transaction('rw', db.chapters, db.pages, async () => {
+      // keep only existing chapters in the requested order, then append new ones
+      const existing = await db.chapters.where('tabId').equals(tabId).sortBy('order');
+      const byId = new Map(existing.map(chapter => [chapter.id, chapter]));
+      const ordered: Chapter[] = [];
+      for (const chapter of reordered) {
+        const fresh = byId.get(chapter.id);
+        if (fresh) {
+          ordered.push(fresh);
+          byId.delete(chapter.id);
+        }
+      }
+      for (const chapter of existing) {
+        if (byId.has(chapter.id)) ordered.push(chapter);
+      }
 
-      // assign new sequential chapter orders
-      for (let i = 0; i < reordered.length; i++) {
-        const chapter = reordered[i];
-        const newOrder = i + 1;
-
-        chapter.order = newOrder;
-        chapter.updatedAt = Date.now();
-
-        // update chapter order in pages table
+      for (const [index, chapter] of ordered.entries()) {
+        const newOrder = index + 1;
+        // update order without restoring deleted chapters or overwriting other fields
+        await db.chapters.update(chapter.id!, { order: newOrder, updatedAt: Date.now() });
         await db.pages
           .where('[tabId+chapterId]')
           .equals([tabId, chapter.id!])
           .modify({ chapterOrder: newOrder });
       }
-
-      await db.chapters.bulkPut(reordered);
     });
   }
 }
