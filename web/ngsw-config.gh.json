@@ -1,5 +1,5 @@
 {
-  "index": "/MangaOfflineViewer/index.html",
+  "index": "/index.html",
 
   "assetGroups": [
     {
@@ -8,9 +8,9 @@
       "updateMode": "prefetch",
       "resources": {
         "files": [
-          "/MangaOfflineViewer/index.html",
-          "/MangaOfflineViewer/**/*.js",
-          "/MangaOfflineViewer/**/*.css"
+          "/index.html",
+          "/**/*.js",
+          "/**/*.css"
         ]
       }
     },
@@ -20,8 +20,8 @@
       "updateMode": "prefetch",
       "resources": {
         "files": [
-          "/MangaOfflineViewer/assets/**",
-          "/MangaOfflineViewer/**/*.woff2"
+          "/assets/**",
+          "/**/*.woff2"
         ]
       }
     }
