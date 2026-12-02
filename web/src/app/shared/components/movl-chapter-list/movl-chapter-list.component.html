@@ -8,7 +8,10 @@
     </button>
   </div>
 
-  <movl-chapter-item *ngFor="let chapter of chapters()" [chapter]="chapter" [isGlobalEditMode]="isEditMode()">
+  <!-- keep item state attached to the same chapter after reorder -->
+  @for (chapter of chapters(); track chapter.id) {
+  <movl-chapter-item [chapter]="chapter" [isGlobalEditMode]="isEditMode()">
   </movl-chapter-item>
+  }
 
 </div>
