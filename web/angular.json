@@ -55,13 +55,7 @@
               "optimization": true,
               "outputHashing": "all",
               "baseHref": "/",
-              "deployUrl": "/",
-              "fileReplacements": [
-                {
-                  "replace": "src/assets/manifest.json",
-                  "with": "src/assets/manifest.local.json"
-                }
-              ]
+              "deployUrl": "/"
             },
             "production-gh": {
               "serviceWorker": true,
@@ -69,13 +63,7 @@
               "optimization": true,
               "outputHashing": "all",
               "baseHref": "/MangaOfflineViewer/",
-              "deployUrl": "/MangaOfflineViewer/",
-              "fileReplacements": [
-                {
-                  "replace": "src/assets/manifest.json",
-                  "with": "src/assets/manifest.gh.json"
-                }
-              ]
+              "deployUrl": "/MangaOfflineViewer/"
             }
           }
         },
