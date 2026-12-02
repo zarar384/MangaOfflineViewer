@@ -1,7 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, Input, Output, signal, inject, OnChanges, SimpleChanges, OnDestroy } from '@angular/core';
 import { CdkDragDrop, DragDropModule, moveItemInArray } from '@angular/cdk/drag-drop';
-import { blobToDataURL, generateId, numericNameSort, sleepIfNeeded } from '../../utils/file-parsing';
+import { blobToDataURL, generateId, sleepIfNeeded } from '../../utils/file-parsing';
 import { createImagePreview } from '../../utils/preview';
 import { detectImageFormat, imageFormatFromFilename } from '../../utils/image-format';
 import { Tab } from '../../../core/models/tab.model';
@@ -322,8 +322,12 @@ export class MolvDropUploaderComponents implements OnDestroy, OnChanges {
       }
     }
 
-    const entries = archive.names.filter(name => imageFormatFromFilename(name)).sort(numericNameSort);
-    await this.importArchivePages(file, archive, entries, signal, reportProgress);
+    // compare every numeric part in the path, including the page filename
+    const entries = archive.names
+      .filter(name => imageFormatFromFilename(name))
+      .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    
+      await this.importArchivePages(file, archive, entries, signal, reportProgress);
   }
 
   private async importArchivePages(
