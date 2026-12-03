@@ -45,6 +45,8 @@ export class MangaPageComponent implements OnChanges, OnDestroy {
   previewUrl = signal<string | null>(null);
   private previewBlob: Blob | null = null;
   private ownedPreviewUrl: string | null = null;
+  private servicePreviewTab: Tab | null = null;
+  private readonly previewOwner = 'manga-page';
 
   // guards against double-submit and surfaces save progress/failures to the template
   isSaving = signal(false);
@@ -95,6 +97,7 @@ export class MangaPageComponent implements OnChanges, OnDestroy {
   ngOnDestroy() {
     this.destroyed = true;
     this.releaseOwnedPreviewUrl();
+    this.releaseServicePreview();
   }
 
   private async loadManga(id: number | null) {
@@ -321,7 +324,6 @@ export class MangaPageComponent implements OnChanges, OnDestroy {
     }
     finally {
       if (tab.id) {
-        this.tabsService.invalidatePreview(tab.id);
         await this.tabsService.refresh();
       }
 
@@ -417,11 +419,12 @@ export class MangaPageComponent implements OnChanges, OnDestroy {
     if (this.isEditMode() && draft?.preview) {
       if (tab?.id && draft.preview === tab.preview) {
         this.releaseOwnedPreviewUrl();
-        this.previewUrl.set(await this.tabsService.buildPreview(tab));
+        this.previewUrl.set(await this.useServicePreview(tab));
         return;
       }
 
       if (draft.preview instanceof Blob) {
+        this.releaseServicePreview();
         if (this.previewBlob !== draft.preview || !this.ownedPreviewUrl) {
           this.releaseOwnedPreviewUrl();
           this.previewBlob = draft.preview;
@@ -433,6 +436,7 @@ export class MangaPageComponent implements OnChanges, OnDestroy {
 
       // if it's a string
       this.releaseOwnedPreviewUrl();
+      this.releaseServicePreview();
       this.previewUrl.set(draft.preview);
       return;
     }
@@ -446,8 +450,7 @@ export class MangaPageComponent implements OnChanges, OnDestroy {
       return;
     }
 
-    const url = await this.tabsService.buildPreview(tab);
-    this.previewUrl.set(url);
+    this.previewUrl.set(await this.useServicePreview(tab));
   }
 
   private releaseOwnedPreviewUrl() {
@@ -456,6 +459,23 @@ export class MangaPageComponent implements OnChanges, OnDestroy {
       this.ownedPreviewUrl = null;
     }
     this.previewBlob = null;
+  }
+
+  private async useServicePreview(tab: Tab): Promise<string> {
+    if (this.servicePreviewTab &&
+        (this.servicePreviewTab.id ?? this.servicePreviewTab.name) !== (tab.id ?? tab.name)) {
+      this.releaseServicePreview();
+    }
+
+    const url = await this.tabsService.buildPreview(tab, this.previewOwner);
+    this.servicePreviewTab = tab;
+    return url;
+  }
+
+  private releaseServicePreview() {
+    if (!this.servicePreviewTab) return;
+    this.tabsService.releasePreview(this.servicePreviewTab, this.previewOwner);
+    this.servicePreviewTab = null;
   }
 
   // Draft model for edit form

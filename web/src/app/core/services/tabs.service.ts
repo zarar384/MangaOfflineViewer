@@ -361,22 +361,40 @@ export class TabsService {
     );
 
     // previews
+    const loadingOwner = (id: number) => `tabs-list-load:${requestId}:${id}`;
     const previewData = await Promise.all(
       pagedTabs.map(async tab => ({
         tab,
-        previewUrl: await this.buildPreview(tab)
+        previewUrl: await this.buildPreview(tab, loadingOwner(tab.id!))
       }))
     );
 
     const userTabs = await this.userTabsRepo.getAll();
 
-    if (!isCurrentRequest()) return;
+    if (!isCurrentRequest()) {
+      pagedTabs.forEach(tab => this.releasePreview(tab, loadingOwner(tab.id!)));
+      return;
+    }
+
+    const stableOwner = (id: number) => `tabs-list:${id}`;
+    await Promise.all(previewData.map(async previewDataItem => {
+      previewDataItem.previewUrl = await this.buildPreview(
+        previewDataItem.tab,
+        stableOwner(previewDataItem.tab.id!)
+      );
+      this.releasePreview(previewDataItem.tab, loadingOwner(previewDataItem.tab.id!));
+    }));
 
     // total after filtering
     this.totalTabs.set(total);
 
     // update state
+    const previousTabs = this.tabs();
+    const currentIds = new Set(previewData.map(({ tab }) => tab.id));
     this.tabs.set(previewData);
+    previousTabs
+      .filter(({ tab }) => !currentIds.has(tab.id))
+      .forEach(({ tab }) => this.releasePreview(tab, stableOwner(tab.id!)));
 
     // load user tabs
     this.userTabs.set(userTabs);
@@ -389,22 +407,31 @@ export class TabsService {
   }
 
   async refresh() {
-    this.url.revokeByPrefix(PREVIEW_KEY_PREFIX);
     await this.load(this.page(), this.perPage());
   }
 
-  public async buildPreview(tab: Tab): Promise<string> {
+  public async buildPreview(tab: Tab, owner = 'shared'): Promise<string> {
     // already a URL string
     if (typeof tab.preview === 'string') {
+      this.releasePreview(tab, owner);
       return tab.preview;
     }
 
     // create a new
     if (tab.preview instanceof Blob) {
-      return this.url.createUrl(`${PREVIEW_KEY_PREFIX}${tab.id ?? tab.name}`, tab.preview);
+      return this.url.acquireUrl(
+        `${PREVIEW_KEY_PREFIX}${tab.id ?? tab.name}`,
+        tab.preview,
+        owner
+      );
     }
 
+    this.releasePreview(tab, owner);
     return tab.preview ?? DEFAULT_PREVIEW;
+  }
+
+  releasePreview(tab: Tab, owner: string) {
+    this.url.releaseUrl(`${PREVIEW_KEY_PREFIX}${tab.id ?? tab.name}`, owner);
   }
 
   async open({
@@ -497,8 +524,4 @@ export class TabsService {
     }
   }
 
-  // Invalidate object URL for a tab's preview when it's updated or deleted
-  invalidatePreview(id: number) {
-    this.url.revokeUrl(`${PREVIEW_KEY_PREFIX}${id}`);
-  }
 }
