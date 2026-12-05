@@ -395,6 +395,7 @@ export class TabsService {
     previousTabs
       .filter(({ tab }) => !currentIds.has(tab.id))
       .forEach(({ tab }) => this.releasePreview(tab, stableOwner(tab.id!)));
+    this.url.pruneUnownedByPrefix(PREVIEW_KEY_PREFIX);
 
     // load user tabs
     this.userTabs.set(userTabs);

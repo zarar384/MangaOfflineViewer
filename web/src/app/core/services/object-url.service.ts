@@ -60,6 +60,15 @@ export class ObjectUrlService {
     }
   }
 
+  pruneUnownedByPrefix(prefix: string) {
+    for (const [key, entries] of this.owned) {
+      if (!key.startsWith(prefix)) continue;
+      for (const entry of [...entries]) {
+        if (!entry.owners.size) this.releaseOwnedEntry(key, entry);
+      }
+    }
+  }
+
   revokeByPrefix(prefix: string) {
     for (const [key, url] of this.cache) {
       if (key.startsWith(prefix)) {
