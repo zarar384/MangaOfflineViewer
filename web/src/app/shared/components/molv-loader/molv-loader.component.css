@@ -1,5 +1,11 @@
 .overlay { position: fixed; inset: 0; display: flex; justify-content: center; align-items: center; background: rgba(30, 10, 40, 0.45); backdrop-filter: blur(3px); opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 180ms ease, visibility 0s linear 180ms; z-index: 9999; }
 .overlay.visible { opacity: 1; visibility: visible; pointer-events: all; transition: opacity 180ms ease, visibility 0s; }
+.overlay.inline { position: relative; inset: auto; min-height: 120px; background: transparent; backdrop-filter: none; }
+.overlay.inline.compact { min-height: 32px; width: 32px; }
+.overlay.compact .spinner { width: 32px; height: 32px; }
+.overlay.compact .spinner::before,
+.overlay.compact .spinner::after { width: 16px; height: 30px; }
+.overlay.compact .spinner::before { left: 12px; }
 
 /* heart */
 .spinner {  width: 80px;  height: 80px;  position: relative;  animation: pulse 1.2s infinite ease-in-out;}

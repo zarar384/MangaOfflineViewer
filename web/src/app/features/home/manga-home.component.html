@@ -8,19 +8,41 @@
   </div>
 
   <div class="home-content">
-    <tabs
-      (mangaSelected)="onTabSelected($event)"
-      (mangaToEditSelected)="onMangaToEditSelected($event)">
-    </tabs>
+    @if (tabsService.libraryState().status === 'loading') {
+      <molv-loader [visible]="true" [inline]="true" aria-label="{{ 'library.loading' | transloco }}"></molv-loader>
+    }
+    @else if (tabsService.libraryState().status === 'empty') {
+      <p class="library-state">{{ 'library.empty' | transloco }}</p>
+    }
+    @else if (tabsService.libraryState().status === 'error') {
+      <div class="library-state" role="alert">
+        <p>{{ 'library.error' | transloco }}</p>
+        <button class="molv-btn molv-btn-pink" (click)="retryLoad()">{{ 'retry' | transloco }}</button>
+      </div>
+    }
+    @else {
+      @if (tabsService.libraryState().status === 'refreshing') {
+        <div class="library-refreshing" role="status">
+          <molv-loader [visible]="true" [inline]="true" [compact]="true"></molv-loader>
+          <span>{{ 'library.refreshing' | transloco }}</span>
+        </div>
+      }
+      <tabs
+        (mangaSelected)="onTabSelected($event)"
+        (mangaToEditSelected)="onMangaToEditSelected($event)">
+      </tabs>
+    }
   </div>
 
   <div class="home-pagination">
-    <molv-pagination
-      [totalTabs]="tabsService.totalTabsState()"
-      [currentPage]="page()"
-      [perPage]="perPage()"
-      (pageChange)="onPageChange($event)">
-    </molv-pagination>
+    @if (tabsService.libraryState().status === 'ready' || tabsService.libraryState().status === 'refreshing') {
+      <molv-pagination
+        [totalTabs]="tabsService.totalTabsState()"
+        [currentPage]="page()"
+        [perPage]="perPage()"
+        (pageChange)="onPageChange($event)">
+      </molv-pagination>
+    }
   </div>
 
 </div>

@@ -67,6 +67,13 @@
     "multi": "Múltiple",
     "searchManga": "Buscar manga",
     "typeMangaTitle": "Escribe el título del manga",
+    "retry": "Reintentar",
+    "library": {
+        "loading": "Cargando biblioteca...",
+        "refreshing": "Actualizando biblioteca...",
+        "empty": "No se encontró manga.",
+        "error": "No se pudo leer la biblioteca."
+    },
     "artist": "Autor",
     "tags": "Etiquetas",
     "use_semicolon": "Usa ; para separar múltiples elementos",

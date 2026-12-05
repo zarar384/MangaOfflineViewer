@@ -1,4 +1,4 @@
-import { Injectable, signal, effect } from '@angular/core';
+import { Injectable, signal, effect, computed } from '@angular/core';
 import { TabsRepository } from '../repositories/tabs.repository';
 import { ObjectUrlService } from './object-url.service';
 import { UiStateService } from './ui-state.service';
@@ -18,6 +18,17 @@ import { ChaptersRepository } from '../repositories/chapters.repository';
 
 const PREVIEW_KEY_PREFIX = 'preview:';
 
+export type LibraryLoadStatus = 'loading' | 'refreshing' | 'ready' | 'empty' | 'error';
+// keep cards and pagination in one published snapshot
+type LibraryTab = { tab: Tab; previewUrl: string; previewOwner: string };
+type LibraryState = {
+  tabs: LibraryTab[];
+  totalTabs: number;
+  page: number;
+  perPage: number;
+  status: LibraryLoadStatus;
+};
+
 @Injectable({ providedIn: 'root' })
 export class TabsService {
 
@@ -35,11 +46,17 @@ export class TabsService {
   private userTabs = signal<UserTab[]>([]);
   readonly userTabsState = this.userTabs.asReadonly();
 
-  private tabs = signal<{ tab: Tab; previewUrl: string }[]>([]);
-  readonly tabsState = this.tabs.asReadonly();
-
-  private totalTabs = signal(0);
-  readonly totalTabsState = this.totalTabs.asReadonly();
+  // single source for cards, pagination and load state
+  private library = signal<LibraryState>({
+    tabs: [],
+    totalTabs: 0,
+    page: 1,
+    perPage: 10,
+    status: 'loading'
+  });
+  readonly libraryState = this.library.asReadonly();
+  readonly tabsState = computed(() => this.library().tabs);
+  readonly totalTabsState = computed(() => this.library().totalTabs);
 
   private activeTabId = signal<number | null>(null);
   readonly activeTabIdState = this.activeTabId.asReadonly();
@@ -72,6 +89,10 @@ export class TabsService {
 
     effect(() => {
       if (!this.hydrated()) return;
+
+      // search and visibility filters must start a new list request
+      this.searchTokens();
+      this.uiState.hideBlurredContent();
       this.load(this.page(), this.perPage());
     });
   }
@@ -184,6 +205,7 @@ export class TabsService {
   */
   private async load(page: number, perPage: number) {
     const requestId = ++this.loadToken;
+    let loadingTabs: Tab[] = [];
 
     // normalize search query (trim + lowercase)
     const tokens = this.searchTokens();
@@ -197,208 +219,124 @@ export class TabsService {
       tokens === this.searchTokens() &&
       hideBlurredManga === this.uiState.hideBlurredContent();
 
-    // load all tabs from repository
-    let allTabs = await this.repo.getAll();
-
-    if (!isCurrentRequest()) return;
-
-    // exclude marked manga before metadata loading and pagination
-    if (hideBlurredManga) {
-      allTabs = allTabs.filter(tab => !tab.isBlurred);
-    }
-
-    // preload artists/tags for filtering
-    const artistMap = new Map<number, string[]>();
-    const tagMap = new Map<number, string[]>();
-
-    for (const tab of allTabs) {
-
-      // artists
-      const artists = await Promise.all(
-        (tab.artistIds ?? []).map(id =>
-          this.artistsRepo.get(id)
-        )
-      );
-
-      artistMap.set(
-        tab.id!,
-        artists
-          .filter(Boolean)
-          .map(a =>
-            (
-              a!.normalized ??
-              a!.name
-            ).toLowerCase()
-          )
-      );
-
-      // tags
-      const tags = await Promise.all(
-        (tab.tagIds ?? []).map(id =>
-          this.tagsRepo.get(id)
-        )
-      );
-
-      tagMap.set(
-        tab.id!,
-        tags
-          .filter(Boolean)
-          .map(t =>
-            (
-              t!.normalized ??
-              t!.name
-            ).toLowerCase()
-          )
-      );
-    }
-
-    // sort by last activity (updatedAt -> createdAt -> id), newest first
-    allTabs = [...allTabs].sort((a, b) => {
-
-      const aTime =
-        a.updatedAt ??
-        a.createdAt ??
-        a.id ??
-        0;
-
-      const bTime =
-        b.updatedAt ??
-        b.createdAt ??
-        b.id ??
-        0;
-
-      return bTime - aTime;
-    });
-
-    // filter by search tokens
-    if (tokens.length) {
-
-      allTabs = allTabs.filter(tab => {
-
-        const name =
-          (tab.name ?? '').toLowerCase();
-
-        const artists =
-          artistMap.get(tab.id!) ?? [];
-
-        const tags =
-          tagMap.get(tab.id!) ?? [];
-
-        return tokens.every(token => {
-
-          // normal text search
-          if (token.type === SearchTokenType.Text) {
-
-            return name.includes(
-              token.value.toLowerCase()
-            );
-          }
-
-          // artist:xxx
-          if (
-            token.type === SearchTokenType.Tag &&
-            token.key === SearchTagKey.Artist
-          ) {
-
-            return artists.some(a =>
-              a.includes(
-                token.value.toLowerCase()
-              )
-            );
-          }
-
-          // tags:xxx
-          if (
-            token.type === SearchTokenType.Tag &&
-            token.key === SearchTagKey.Tags
-          ) {
-
-            return tags.some(t =>
-              t.includes(
-                token.value.toLowerCase()
-              )
-            );
-          }
-
-          return true;
-        });
-      });
-    }
-
-    if (!isCurrentRequest()) return;
-
-    const total = allTabs.length;
-
-    // keep the current page within the filtered list
-    const lastPage = Math.max(
-      1,
-      Math.ceil(total / perPage)
-    );
-
-    const currentPage = Math.min(
-      Math.max(1, page),
-      lastPage
-    );
-
-    if (currentPage !== page) {
-      this.page.set(currentPage);
-
-      this.uiState.saveState({
-        page: currentPage
-      });
-
-      // the existing paging effect will load the corrected page
-      return;
-
-    }
-
-    // pagination
-    const start = (currentPage - 1) * perPage;
-
-    const pagedTabs = allTabs.slice(
-      start,
-      start + perPage
-    );
-
-    // previews
-    const loadingOwner = (id: number) => `tabs-list-load:${requestId}:${id}`;
-    const previewData = await Promise.all(
-      pagedTabs.map(async tab => ({
-        tab,
-        previewUrl: await this.buildPreview(tab, loadingOwner(tab.id!))
-      }))
-    );
-
-    const userTabs = await this.userTabsRepo.getAll();
-
-    if (!isCurrentRequest()) {
-      pagedTabs.forEach(tab => this.releasePreview(tab, loadingOwner(tab.id!)));
-      return;
-    }
-
-    const stableOwner = (id: number) => `tabs-list:${id}`;
-    await Promise.all(previewData.map(async previewDataItem => {
-      previewDataItem.previewUrl = await this.buildPreview(
-        previewDataItem.tab,
-        stableOwner(previewDataItem.tab.id!)
-      );
-      this.releasePreview(previewDataItem.tab, loadingOwner(previewDataItem.tab.id!));
+    // keep the published page visible while its replacement is loading
+    this.library.update(current => ({
+      ...current,
+      status: current.tabs.length ? 'refreshing' : 'loading'
     }));
 
-    // total after filtering
-    this.totalTabs.set(total);
+    // request-scoped owner keeps stale requests from releasing visible previews
+    const loadingOwner = (id: number) => `tabs-list-load:${requestId}:${id}`;
+    try {
+      let allTabs = await this.repo.getAll();
+      if (!isCurrentRequest()) return;
 
-    // update state
-    const previousTabs = this.tabs();
-    const currentIds = new Set(previewData.map(({ tab }) => tab.id));
-    this.tabs.set(previewData);
-    previousTabs
-      .filter(({ tab }) => !currentIds.has(tab.id))
-      .forEach(({ tab }) => this.releasePreview(tab, stableOwner(tab.id!)));
-    this.url.pruneUnownedByPrefix(PREVIEW_KEY_PREFIX);
+      if (hideBlurredManga) {
+        allTabs = allTabs.filter(tab => !tab.isBlurred);
+      }
 
-    // load user tabs
-    this.userTabs.set(userTabs);
+      const artistMap = new Map<number, string[]>();
+      const tagMap = new Map<number, string[]>();
+
+      for (const tab of allTabs) {
+        const artists = await Promise.all(
+          (tab.artistIds ?? []).map(id => this.artistsRepo.get(id))
+        );
+        artistMap.set(
+          tab.id!,
+          artists.filter(Boolean).map(a => (a!.normalized ?? a!.name).toLowerCase())
+        );
+
+        const tags = await Promise.all(
+          (tab.tagIds ?? []).map(id => this.tagsRepo.get(id))
+        );
+        tagMap.set(
+          tab.id!,
+          tags.filter(Boolean).map(t => (t!.normalized ?? t!.name).toLowerCase())
+        );
+      }
+
+      allTabs = [...allTabs].sort((a, b) =>
+        (b.updatedAt ?? b.createdAt ?? b.id ?? 0) -
+        (a.updatedAt ?? a.createdAt ?? a.id ?? 0)
+      );
+
+      if (tokens.length) {
+        allTabs = allTabs.filter(tab => {
+          const name = (tab.name ?? '').toLowerCase();
+          const artists = artistMap.get(tab.id!) ?? [];
+          const tags = tagMap.get(tab.id!) ?? [];
+
+          return tokens.every(token => {
+            if (token.type === SearchTokenType.Text) {
+              return name.includes(token.value.toLowerCase());
+            }
+            if (token.type === SearchTokenType.Tag && token.key === SearchTagKey.Artist) {
+              return artists.some(a => a.includes(token.value.toLowerCase()));
+            }
+            if (token.type === SearchTokenType.Tag && token.key === SearchTagKey.Tags) {
+              return tags.some(t => t.includes(token.value.toLowerCase()));
+            }
+            return true;
+          });
+        });
+      }
+
+      if (!isCurrentRequest()) return;
+
+      const total = allTabs.length;
+      const lastPage = Math.max(1, Math.ceil(total / perPage));
+      const currentPage = Math.min(Math.max(1, page), lastPage);
+
+      // search or filtering can move the requested page out of range
+      if (currentPage !== page) {
+        this.page.set(currentPage);
+        this.uiState.saveState({ page: currentPage });
+        return;
+      }
+
+      const start = (currentPage - 1) * perPage;
+      loadingTabs = allTabs.slice(start, start + perPage);
+
+      const previewData = await Promise.all(
+        loadingTabs.map(async tab => ({
+          tab,
+          previewUrl: await this.buildPreview(tab, loadingOwner(tab.id!)),
+          previewOwner: loadingOwner(tab.id!)
+        }))
+      );
+      const userTabs = await this.userTabsRepo.getAll();
+
+      if (!isCurrentRequest()) {
+        loadingTabs.forEach(tab => this.releasePreview(tab, loadingOwner(tab.id!)));
+        return;
+      }
+
+      // publish all list data atomically, then release owners from the previous view
+      const previousTabs = this.library().tabs;
+      this.library.set({
+        tabs: previewData,
+        totalTabs: total,
+        page: currentPage,
+        perPage,
+        status: previewData.length ? 'ready' : 'empty'
+      });
+
+      previousTabs.forEach(({ tab, previewOwner }) => this.releasePreview(tab, previewOwner));
+      this.url.pruneUnownedByPrefix(PREVIEW_KEY_PREFIX);
+
+      this.userTabs.set(userTabs);
+      loadingTabs = [];
+    } catch (error) {
+      // a failed request must only release urls owned by that request
+      loadingTabs.forEach(tab => {
+        this.releasePreview(tab, loadingOwner(tab.id!));
+      });
+      if (!isCurrentRequest()) return;
+
+      console.error('Failed to load manga library', error);
+      this.library.update(current => ({ ...current, status: 'error' }));
+    }
   }
 
   async removeTab(id: number) {

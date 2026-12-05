@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, Input, Output, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MolvPaginationComponent } from '../../shared/components/molv-pagination/molv-pagination.component';
 import { TabsService } from '../../core/services/tabs.service';
@@ -8,6 +8,8 @@ import { TabsComponent } from './tabs/tabs.component';
 import { EditTabWindowComponent } from '../windows/edit-tab-window/edit-tab-window.component';
 import { MolvSearchComponent } from 'src/app/shared/components/molv-search/molv-search/molv-search.component';
 import { SearchToken } from 'src/app/shared/models/search-token.model';
+import { TranslocoPipe } from '@jsverse/transloco';
+import { MolvLoaderComponent } from '../../shared/components/molv-loader/molv-loader.component';
 
 @Component({
   selector: 'app-manga-home',
@@ -19,7 +21,9 @@ import { SearchToken } from 'src/app/shared/models/search-token.model';
     CommonModule,
     MolvPaginationComponent,
     EditTabWindowComponent,
-    MolvSearchComponent
+    MolvSearchComponent,
+    TranslocoPipe,
+    MolvLoaderComponent
   ]
 })
 export class MangaHomeComponent {
@@ -38,8 +42,12 @@ export class MangaHomeComponent {
     private uiState: UiStateService,
     public tabsService: TabsService
   ) { 
-    this.page = this.tabsService.pageState;
-    this.perPage = this.tabsService.perPageState;
+    this.page = computed(() => this.tabsService.libraryState().page);
+    this.perPage = computed(() => this.tabsService.libraryState().perPage);
+  }
+
+  retryLoad() {
+    void this.tabsService.refresh();
   }
 
   onPageChange(event: { page: number; perPage: number }) {
