@@ -67,6 +67,13 @@
     "multi": "Více",
     "searchManga": "Hledat mangu",
     "typeMangaTitle": "Zadejte název mangy",
+    "retry": "Zkusit znovu",
+    "library": {
+        "loading": "Načítání knihovny...",
+        "refreshing": "Aktualizace knihovny...",
+        "empty": "Žádná manga nenalezena.",
+        "error": "Knihovnu se nepodařilo načíst."
+    },
     "artist": "Autor",
     "tags": "Tagy",
     "use_semicolon": "Použijte ; pro oddělení více položek",

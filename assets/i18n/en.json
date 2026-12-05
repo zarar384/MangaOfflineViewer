@@ -67,6 +67,13 @@
     "multi": "Multiple",
     "searchManga": "Search Manga",
     "typeMangaTitle": "Type Manga Title",
+    "retry": "Retry",
+    "library": {
+        "loading": "Loading library...",
+        "refreshing": "Updating library...",
+        "empty": "No manga found.",
+        "error": "Could not read the library."
+    },
     "artist": "Artist",
     "tags": "Tags",
     "use_semicolon": "Use ; to separate multiple items",

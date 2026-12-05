@@ -1,6 +1,6 @@
 {
   "configVersion": 1,
-  "timestamp": 1796325099234,
+  "timestamp": 1796473215619,
   "index": "/MangaOfflineViewer/index.html",
   "assetGroups": [
     {
@@ -15,7 +15,7 @@
         "/MangaOfflineViewer/844.ca3b82d387603380.js",
         "/MangaOfflineViewer/common.47f91ae3420880a6.js",
         "/MangaOfflineViewer/index.html",
-        "/MangaOfflineViewer/main.40151a4a2ec79770.js",
+        "/MangaOfflineViewer/main.d4661df0e9017eee.js",
         "/MangaOfflineViewer/polyfills.6c85e32ca74e68e0.js",
         "/MangaOfflineViewer/runtime.ca31f5418c21e7f9.js",
         "/MangaOfflineViewer/styles.33102bf1477fb884.css"
@@ -89,10 +89,10 @@
     "/MangaOfflineViewer/844.ca3b82d387603380.js": "b2089b5c09da91096c262ea2f4a654dee38fa7f1",
     "/MangaOfflineViewer/assets/assets.config.ts": "cd946ec635e94479085eb1db9bef0c366459c76c",
     "/MangaOfflineViewer/assets/favicon.ico": "716e7cbfd39b3499dc14be167d927824152df14c",
-    "/MangaOfflineViewer/assets/i18n/cs.json": "ca9f12aaf7d4a594d61d8d5ed48ac9ab6191404c",
-    "/MangaOfflineViewer/assets/i18n/en.json": "2333b2d5795a590d24f81843ed5f64d800bf9b33",
-    "/MangaOfflineViewer/assets/i18n/es.json": "c6d79e67b04d45902520bbbfda97ab16b2e36c59",
-    "/MangaOfflineViewer/assets/i18n/ru.json": "8582cf62970a678e330e9ec9cdd9b3c6094e01d2",
+    "/MangaOfflineViewer/assets/i18n/cs.json": "8041da583ee8138da29a262fd846e2652cc62bfc",
+    "/MangaOfflineViewer/assets/i18n/en.json": "35a9721ce3e4f141df136f4c2369fa731b9dc9e3",
+    "/MangaOfflineViewer/assets/i18n/es.json": "54cc30fcadae2202bfb05596badad93af3f824b2",
+    "/MangaOfflineViewer/assets/i18n/ru.json": "e9f0a67aab432e06364e67dabcd4261c22b3a5f1",
     "/MangaOfflineViewer/assets/icons/dual-page-mode.svg": "ff4e781e50e568aa09fbbc52c0c5b02416e574fe",
     "/MangaOfflineViewer/assets/icons/horizontal-mode.svg": "ed91785879127487bad1e8af40f400e7380aa727",
     "/MangaOfflineViewer/assets/icons/maskable_icon_x192.png": "1bc10a4a9d269145adf10817c5223db8d6351085",
@@ -110,8 +110,8 @@
     "/MangaOfflineViewer/assets/manifest.json": "573d101a4f29678866861d89654013c9590e5e6f",
     "/MangaOfflineViewer/assets/sample-cover.svg": "0cbb188a59d0155bda72909cdb10cd74554c7b80",
     "/MangaOfflineViewer/common.47f91ae3420880a6.js": "dcaf714cf6aadc2f8cc07e11d5c087c81d339091",
-    "/MangaOfflineViewer/index.html": "14e96a7ad1877b2736c02a89a34ecf219c36175b",
-    "/MangaOfflineViewer/main.40151a4a2ec79770.js": "bea847fc82b8488208b377c16984a61c84f96d10",
+    "/MangaOfflineViewer/index.html": "143bc739447a9879c2ddd41fb0f3fb57bd575a59",
+    "/MangaOfflineViewer/main.d4661df0e9017eee.js": "95293e9dd766bc31792b2964b1ea01b6d39a67b6",
     "/MangaOfflineViewer/polyfills.6c85e32ca74e68e0.js": "63d4508c813a29912a60e25abb2e8811094a12d0",
     "/MangaOfflineViewer/runtime.ca31f5418c21e7f9.js": "76e9e18c47b6e49e0d56b21fd09c06259a6ff49b",
     "/MangaOfflineViewer/styles.33102bf1477fb884.css": "d362e3eaa943d0fb295fa75471fbe8606a132602"
