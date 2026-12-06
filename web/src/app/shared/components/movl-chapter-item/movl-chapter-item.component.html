@@ -69,14 +69,29 @@
     </molv-drop-uploader>
     }
     @else {
-    <!-- pages -->
-    <div class="page-item" *ngFor="let page of pages; let i = index" (click)="openPage(page.id!)">
-      {{ i + 1 }} {{ pagesCount !== 1 ? ('pages' | transloco) : ('page' | transloco) }}
-      
-      @if(hasBookmark(page.id!)) {
-      <img src="assets/icons/molv-bookmark.svg" class="molv-bookmark-icon">
-      }
+    @if(pageLoadState === 'loading') {
+    <molv-loader [visible]="true" [inline]="true" [compact]="true"
+      aria-label="{{ 'chapterPages.loading' | transloco }}"></molv-loader>
+    }
+    @else if(pageLoadState === 'empty') {
+    <p class="pages-state">{{ 'chapterPages.empty' | transloco }}</p>
+    }
+    @else if(pageLoadState === 'error') {
+    <div class="pages-state" role="alert">
+      <p>{{ 'chapterPages.error' | transloco }}</p>
+      <button class="molv-btn molv-btn-pink" (click)="loadPages()">{{ 'retry' | transloco }}</button>
     </div>
+    }
+    @else {
+      <!-- pages -->
+      <div class="page-item" *ngFor="let page of pages; let i = index" (click)="openPage(page.id!)">
+        {{ i + 1 }} {{ pagesCount !== 1 ? ('pages' | transloco) : ('page' | transloco) }}
+
+        @if(hasBookmark(page.id!)) {
+        <img src="assets/icons/molv-bookmark.svg" class="molv-bookmark-icon">
+        }
+      </div>
+      }
     }
   </div>
 </div>

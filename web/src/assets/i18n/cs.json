@@ -74,6 +74,11 @@
         "empty": "Žádná manga nenalezena.",
         "error": "Knihovnu se nepodařilo načíst."
     },
+    "chapterPages": {
+        "loading": "Načítání stránek...",
+        "empty": "Tato kapitola nemá stránky.",
+        "error": "Stránky kapitoly se nepodařilo načíst."
+    },
     "artist": "Autor",
     "tags": "Tagy",
     "use_semicolon": "Použijte ; pro oddělení více položek",

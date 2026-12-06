@@ -60,6 +60,11 @@
   padding-left: 24px;
 }
 
+.pages-state {
+  margin: 0;
+  text-align: center;
+}
+
 .page-item {
   padding: 6px 0;
   cursor: pointer;

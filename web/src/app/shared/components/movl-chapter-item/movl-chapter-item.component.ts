@@ -12,12 +12,13 @@ import { MolvModule } from '../molv-module.component';
 import { PageMeta } from '../../models/page-meta.model';
 import { ChaptersListService } from '../../../core/services/chapters-list.service';
 import { BookmarksService } from 'src/app/core/services/bookmarks.service';
+import { MolvLoaderComponent } from '../molv-loader/molv-loader.component';
 
 @Component({
   selector: 'movl-chapter-item',
   templateUrl: './movl-chapter-item.component.html',
   styleUrls: ['./movl-chapter-item.component.css'],
-  imports: [CommonModule, FormsModule, TranslocoPipe, MolvDropUploaderComponents, MolvModule],
+  imports: [CommonModule, FormsModule, TranslocoPipe, MolvDropUploaderComponents, MolvModule, MolvLoaderComponent],
   standalone: true
 })
 export class ChapterItemComponent implements OnChanges {
@@ -30,6 +31,8 @@ export class ChapterItemComponent implements OnChanges {
   pages: PageMeta[] = [];
   pagesCount = 0;
   isOpen = false;
+  pageLoadState: 'loading' | 'ready' | 'empty' | 'error' = 'empty';
+  private pagesLoadToken = 0;
 
   // Uploader
   isEditMode = false;
@@ -52,17 +55,19 @@ export class ChapterItemComponent implements OnChanges {
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['chapter']?.currentValue) {
+      // a reused component must ignore a request from the previous chapter
+      if (changes['chapter'].previousValue?.id !== changes['chapter'].currentValue.id) {
+        this.closePages();
+      }
       this.loadCount();
     }
   }
 
   toggle() {
-    this.isOpen = !this.isOpen;
-
-    if (this.isOpen) {
-      this.loadPages();
-    } else {
-      this.pages = []; // free up memory
+    if (this.isOpen) this.closePages();
+    else {
+      this.isOpen = true;
+      void this.loadPages();
     }
   }
 
@@ -73,6 +78,8 @@ export class ChapterItemComponent implements OnChanges {
     this.isEditMode = true;
     this.editTitle = this.chapter.title;
     this.pages = [];
+    this.pageLoadState = 'empty';
+    this.pagesLoadToken++;
   }
 
   async openChapter() {
@@ -93,15 +100,40 @@ export class ChapterItemComponent implements OnChanges {
     });
   }
 
-  private async loadPages() {
-    if (!this.chapter.id) {
+  async loadPages() {
+    const chapterId = this.chapter.id;
+    const token = ++this.pagesLoadToken;
+
+    this.pages = [];
+    this.pageLoadState = 'loading';
+
+    if (!chapterId) {
       this.pages = [];
+      this.pageLoadState = 'empty';
       return;
     }
 
-    const meta = await this.pagesRepo.getMetaByChapter(this.chapter.id);
+    try {
+      const meta = await this.pagesRepo.getMetaByChapter(chapterId);
 
-    this.pages = meta; // load metadata first for quick display
+      // delayed reads may finish after collapse, reopen or chapter replacement
+      if (!this.isOpen || token !== this.pagesLoadToken || chapterId !== this.chapter.id) return;
+
+      this.pages = meta; // load metadata first for quick display
+      this.pageLoadState = meta.length ? 'ready' : 'empty';
+    } catch (error) {
+      if (!this.isOpen || token !== this.pagesLoadToken || chapterId !== this.chapter.id) return;
+      console.error('Failed to load chapter pages', error);
+      this.pages = [];
+      this.pageLoadState = 'error';
+    }
+  }
+
+  private closePages() {
+    this.pagesLoadToken++;
+    this.isOpen = false;
+    this.pages = []; // free up memory
+    this.pageLoadState = 'empty';
   }
 
   private async loadCount() {
@@ -117,7 +149,7 @@ export class ChapterItemComponent implements OnChanges {
   cancel() {
     this.clearAll$.next();
     this.isEditMode = false;
-    this.isOpen = false;
+    this.closePages();
   }
 
   async saveAndClose() {
@@ -145,7 +177,7 @@ export class ChapterItemComponent implements OnChanges {
 
   async onSaveFinished() {
     this.isEditMode = false;
-    this.isOpen = false;
+    this.closePages();
     try {
       await this.listService.reload();
       const saved = this.listService.chapters().find(chapter => chapter.id === this.chapter.id);
@@ -168,7 +200,7 @@ export class ChapterItemComponent implements OnChanges {
 
       queueMicrotask(() => {
         this.isEditMode = false;
-        this.isOpen = false;
+        this.closePages();
       });
 
     }
