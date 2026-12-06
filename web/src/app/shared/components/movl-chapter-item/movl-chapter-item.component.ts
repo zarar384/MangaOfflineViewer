@@ -9,7 +9,6 @@ import { MolvDropUploaderComponents } from '../molv-drop-uploader/molv-drop-uplo
 import { Tab } from '../../../core/models/tab.model';
 import { TabsService } from '../../../core/services/tabs.service';
 import { MolvModule } from '../molv-module.component';
-import { PageMeta } from '../../models/page-meta.model';
 import { ChaptersListService } from '../../../core/services/chapters-list.service';
 import { BookmarksService } from 'src/app/core/services/bookmarks.service';
 import { MolvLoaderComponent } from '../molv-loader/molv-loader.component';
@@ -28,7 +27,7 @@ export class ChapterItemComponent implements OnChanges {
 
   private listService = inject(ChaptersListService);
 
-  pages: PageMeta[] = [];
+  pageIds: number[] = [];
   pagesCount = 0;
   isOpen = false;
   pageLoadState: 'loading' | 'ready' | 'empty' | 'error' = 'empty';
@@ -77,7 +76,7 @@ export class ChapterItemComponent implements OnChanges {
     this.isOpen = true;
     this.isEditMode = true;
     this.editTitle = this.chapter.title;
-    this.pages = [];
+    this.pageIds = [];
     this.pageLoadState = 'empty';
     this.pagesLoadToken++;
   }
@@ -104,27 +103,28 @@ export class ChapterItemComponent implements OnChanges {
     const chapterId = this.chapter.id;
     const token = ++this.pagesLoadToken;
 
-    this.pages = [];
+    this.pageIds = [];
     this.pageLoadState = 'loading';
 
     if (!chapterId) {
-      this.pages = [];
+      this.pageIds = [];
       this.pageLoadState = 'empty';
       return;
     }
 
     try {
-      const meta = await this.pagesRepo.getMetaByChapter(chapterId);
+      // page numbers only need persisted ids; getOrderedIds stays key-only for current records
+      const ids = await this.pagesRepo.getOrderedIds(this.chapter.tabId, this.chapter);
 
       // delayed reads may finish after collapse, reopen or chapter replacement
       if (!this.isOpen || token !== this.pagesLoadToken || chapterId !== this.chapter.id) return;
 
-      this.pages = meta; // load metadata first for quick display
-      this.pageLoadState = meta.length ? 'ready' : 'empty';
+      this.pageIds = ids;
+      this.pageLoadState = ids.length ? 'ready' : 'empty';
     } catch (error) {
       if (!this.isOpen || token !== this.pagesLoadToken || chapterId !== this.chapter.id) return;
       console.error('Failed to load chapter pages', error);
-      this.pages = [];
+      this.pageIds = [];
       this.pageLoadState = 'error';
     }
   }
@@ -132,7 +132,7 @@ export class ChapterItemComponent implements OnChanges {
   private closePages() {
     this.pagesLoadToken++;
     this.isOpen = false;
-    this.pages = []; // free up memory
+    this.pageIds = []; // free up memory
     this.pageLoadState = 'empty';
   }
 

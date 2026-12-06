@@ -84,10 +84,10 @@
     }
     @else {
       <!-- pages -->
-      <div class="page-item" *ngFor="let page of pages; let i = index" (click)="openPage(page.id!)">
+      <div class="page-item" *ngFor="let pageId of pageIds; let i = index" (click)="openPage(pageId)">
         {{ i + 1 }} {{ pagesCount !== 1 ? ('pages' | transloco) : ('page' | transloco) }}
 
-        @if(hasBookmark(page.id!)) {
+        @if(hasBookmark(pageId)) {
         <img src="assets/icons/molv-bookmark.svg" class="molv-bookmark-icon">
         }
       </div>
