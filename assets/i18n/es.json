@@ -74,6 +74,11 @@
         "empty": "No se encontró manga.",
         "error": "No se pudo leer la biblioteca."
     },
+    "chapterPages": {
+        "loading": "Cargando páginas...",
+        "empty": "Este capítulo no tiene páginas.",
+        "error": "No se pudieron leer las páginas del capítulo."
+    },
     "artist": "Autor",
     "tags": "Etiquetas",
     "use_semicolon": "Usa ; para separar múltiples elementos",
