@@ -31,6 +31,7 @@
     "horizontalMode": "Horizontal Mode",
     "dualPageMode": "Dual Page Mode",
     "download": "Download",
+    "exporting": "Exporting...",
     "mhtml": "MHTML",
     "zip": "ZIP",
     "bookmark": "Bookmark",
@@ -94,6 +95,7 @@
         "network": "Network error",
         "unknown": "Unknown error",
         "saveFailed": "Failed to save manga. Please try again.",
-        "deleteFailed": "Failed to delete manga. Please try again."
+        "deleteFailed": "Failed to delete manga. Please try again.",
+        "exportFailed": "Failed to export manga. Please try again."
     }
 }

@@ -31,6 +31,7 @@
     "horizontalMode": "Horizontální režim",
     "dualPageMode": "Dvoustránkový režim",
     "download": "Stáhnout",
+    "exporting": "Exportování...",
     "mhtml": "MHTML",
     "zip": "ZIP",
     "bookmark": "Záložka",
@@ -94,6 +95,7 @@
         "network": "Chyba sítě",
         "unknown": "Neznámá chyba",
         "saveFailed": "Uložení mangy se nezdařilo. Zkuste to prosím znovu.",
-        "deleteFailed": "Smazání mangy se nezdařilo. Zkuste to prosím znovu."
+        "deleteFailed": "Smazání mangy se nezdařilo. Zkuste to prosím znovu.",
+        "exportFailed": "Export mangy se nezdařil. Zkuste to prosím znovu."
     }
 }
