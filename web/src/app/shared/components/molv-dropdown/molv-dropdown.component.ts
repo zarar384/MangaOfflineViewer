@@ -10,6 +10,7 @@ export class MolvDropdownComponent {
   @Input() options: { value: any; label: string }[] = [];
   @Input() value: any;
   @Input() placeholder: string = '';
+  @Input() disabled = false;
 
   @Output() valueChange = new EventEmitter<any>();
 }

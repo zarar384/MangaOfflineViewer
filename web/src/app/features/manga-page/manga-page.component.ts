@@ -557,22 +557,22 @@ export class MangaPageComponent implements OnChanges, OnDestroy {
   }
 
   isExporting = false;
+  exportError = signal<string | null>(null);
+
   async export(format: FileFormat) {
-    if (this.activeManga === null) return;
+    if (this.activeManga === null || this.isExporting) return;
 
+    this.exportError.set(null);
+    this.isExporting = true;
+    this.loading.show();
     try {
-      this.isExporting = true;
-      this.loading.show();
-
       const tab = await this.tabsService.getTabById(this.activeManga);
       if (!tab) return;
 
       await this.exportService.exportManga(tab, format);
-
-      console.log(`Manga exported as ${format}`);
-
     } catch (err) {
       console.error(`Error exporting manga as ${format}`, err);
+      this.exportError.set('errors.exportFailed');
     } finally {
       this.isExporting = false;
       this.loading.hide();
