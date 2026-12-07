@@ -42,7 +42,7 @@ export class MolvSearchComponent
     new Subject<SearchToken[]>();
 
   ngOnInit() {
-    this.search.set(this.value);
+    this.updateSearch(this.value);
   }
 
   constructor() {
@@ -59,12 +59,14 @@ export class MolvSearchComponent
   }
 
   onInput(value: string) {
+    this.updateSearch(value);
+  }
+
+  private updateSearch(value: string) {
     this.search.set(value);
 
-    // calculate suggestion based on last word
-    const suggestion = this.getSuggestion(value);
-
-    this.suggestion.set(suggestion);
+    // keep the ghost text tied to the same value as the input
+    this.suggestion.set(this.getSuggestion(value));
 
     this.searchSubject.next(
       parseQuery(value)
@@ -73,19 +75,12 @@ export class MolvSearchComponent
 
   // reset
   clear() {
-
-    this.search.set('');
-
-    this.searchSubject.next(
-      parseQuery('')
-    );
+    this.updateSearch('');
   }
 
   // mobile / fallback
   onClick() {
-    if (this.suggestion()) {
-      this.applySuggestion();
-    }
+    this.applySuggestion();
   }
 
   // public wrapper
@@ -94,14 +89,8 @@ export class MolvSearchComponent
   }
 
   onKeyDown(event: KeyboardEvent) {
-    const suggestion =
-      this.suggestion();
-
     // desktop TAB
-    if (
-      event.key === 'Tab' &&
-      suggestion
-    ) {
+    if (event.key === 'Tab' && this.getSuggestion(this.search())) {
 
       event.preventDefault();
 
@@ -133,15 +122,15 @@ export class MolvSearchComponent
   }
 
   private applySuggestionInternal(): void {
-    const suggestion =
-      this.suggestion();
+    const value = this.search();
+    const suggestion = this.getSuggestion(value);
 
     if (!suggestion) {
       return;
     }
 
     // replace last token
-    const parts = this.search().split(' ');
+    const parts = value.split(' ');
 
     const lastIndex = parts.length - 1;
 
@@ -149,14 +138,6 @@ export class MolvSearchComponent
 
     const newValue = parts.join(' ') + ' ';
 
-    // update input
-    this.search.set(newValue);
-
-    this.suggestion.set('');
-
-    // emit updated query
-    this.searchSubject.next(
-      parseQuery(newValue)
-    );
+    this.updateSearch(newValue);
   }
 }
