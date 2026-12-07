@@ -29,6 +29,11 @@ export class ArtistsRepository {
     return db.artists.get(id);
   }
 
+  async getByIds(ids: readonly number[]): Promise<Artist[]> {
+    return (await db.artists.bulkGet([...ids]))
+      .filter((artist): artist is Artist => artist !== undefined);
+  }
+
   async getAll(): Promise<Artist[]> {
     return db.artists
       .orderBy('name')

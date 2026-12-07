@@ -195,7 +195,7 @@ export class TabsService {
   /* FLOW
     Load manga
     Filter out hidden manga
-    Load artists and tags
+    Load required artists or tags
     Sort
     Apply search
     Validate page number
@@ -238,23 +238,47 @@ export class TabsService {
       const artistMap = new Map<number, string[]>();
       const tagMap = new Map<number, string[]>();
 
-      for (const tab of allTabs) {
-        const artists = await Promise.all(
-          (tab.artistIds ?? []).map(id => this.artistsRepo.get(id))
-        );
-        artistMap.set(
-          tab.id!,
-          artists.filter(Boolean).map(a => (a!.normalized ?? a!.name).toLowerCase())
+      const hasArtistToken = tokens.some(token =>
+        token.type === SearchTokenType.Tag &&
+        token.key === SearchTagKey.Artist
+      );
+      const hasTagToken = tokens.some(token =>
+        token.type === SearchTokenType.Tag &&
+        token.key === SearchTagKey.Tags
+      );
+
+      // metadata is needed only by matching typed search tokens
+      if (hasArtistToken) {
+        const ids = [...new Set(allTabs.flatMap(tab => tab.artistIds ?? []))];
+        const artists = ids.length ? await this.artistsRepo.getByIds(ids) : [];
+        const namesById = new Map(
+          artists.map(artist => [artist.id!, (artist.normalized ?? artist.name).toLowerCase()])
         );
 
-        const tags = await Promise.all(
-          (tab.tagIds ?? []).map(id => this.tagsRepo.get(id))
-        );
-        tagMap.set(
+        allTabs.forEach(tab => artistMap.set(
           tab.id!,
-          tags.filter(Boolean).map(t => (t!.normalized ?? t!.name).toLowerCase())
-        );
+          (tab.artistIds ?? [])
+            .map(id => namesById.get(id))
+            .filter((name): name is string => name !== undefined)
+        ));
       }
+
+      if (hasTagToken) {
+        const ids = [...new Set(allTabs.flatMap(tab => tab.tagIds ?? []))];
+        const tags = ids.length ? await this.tagsRepo.getByIds(ids) : [];
+        const namesById = new Map(
+          tags.map(tag => [tag.id!, (tag.normalized ?? tag.name).toLowerCase()])
+        );
+
+        allTabs.forEach(tab => tagMap.set(
+          tab.id!,
+          (tab.tagIds ?? [])
+            .map(id => namesById.get(id))
+            .filter((name): name is string => name !== undefined)
+        ));
+      }
+
+      if (!isCurrentRequest()) return;
 
       allTabs = [...allTabs].sort((a, b) =>
         (b.updatedAt ?? b.createdAt ?? b.id ?? 0) -

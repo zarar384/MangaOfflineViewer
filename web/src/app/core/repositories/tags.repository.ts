@@ -29,6 +29,11 @@ export class TagsRepository {
     return db.tags.get(id);
   }
 
+  async getByIds(ids: readonly number[]): Promise<Tag[]> {
+    return (await db.tags.bulkGet([...ids]))
+      .filter((tag): tag is Tag => tag !== undefined);
+  }
+
   async getAll(): Promise<Tag[]> {
     return db.tags
       .orderBy('name')
