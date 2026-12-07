@@ -11,24 +11,16 @@ export class UserTabsRepository {
   }
 
   async updateByTabId(id: number){
-    var tabId = await db.tabs.where('id').equals(id).first();
+    const existing = await db.userTabs.where('tabId').equals(id).first();
+    if (!existing) return null;
 
-    if(tabId){
-      const ut: UserTab = {
-        name: tabId.name,
-        tabId: id,
-        createdAt: Date.now()
-      }
+    const tab = await db.tabs.get(id);
+    if (!tab) return null;
 
-      var existing = await db.userTabs.where('tabId').equals(id).first();
-      if(existing){
-        ut.id = existing.id;
-      }
-
-      return db.userTabs.put(ut);
-    }
-
-    return null;
+    // keep the open-tab identity and position; only follow the manga name
+    const updated = { ...existing, name: tab.name };
+    await db.userTabs.put(updated);
+    return updated;
   }
 
   async get(tabId: number) {

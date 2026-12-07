@@ -112,8 +112,17 @@ export class TabsService {
 
   async updateTab(tab: Tab) {
     await this.repo.update(tab);
-    await this.userTabsRepo.updateByTabId(tab.id!);
+    await this.syncExistingUserTab(tab.id!);
     await this.refresh();
+  }
+
+  async syncExistingUserTab(tabId: number) {
+    const updated = await this.userTabsRepo.updateByTabId(tabId);
+    if (!updated) return;
+
+    this.userTabs.update(tabs =>
+      tabs.map(tab => tab.id === updated.id ? updated : tab)
+    );
   }
 
   async deleteTab(id: number) {

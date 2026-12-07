@@ -11,7 +11,7 @@
   <div class="molv-container">
     <input type="text" class="molv-txtbx" placeholder="{{'mangaName' | transloco}}" [(ngModel)]="localFileName" [disabled]="filesProcessing" />
     <button class="molv-btn molv-btn-pink" (click)="saveAndClose()" [disabled]="filesProcessing || !localFileName">{{'save' | transloco}}</button>
-    <molv-drop-uploader #uploader [visible]="isVisible" [tabId]="tabId" [saveAll$]="saveAll$" [clearAll$]="clearAll$" (saveFinished)="onWindowClose()"
+    <molv-drop-uploader #uploader [visible]="isVisible" [tabId]="tabId" [saveAll$]="saveAll$" [clearAll$]="clearAll$" (saveFinished)="onSaveFinished()"
       (onDropFinished)="onUploadFinished()" (filesProcessing)="filesProcessing = $event" (fileSelected)="onFileSelected($event)"></molv-drop-uploader>
   </div>
 </app-window>

@@ -61,6 +61,13 @@ export class EditTabWindowComponent implements OnChanges {
     this.closeWindow.emit();
   }
 
+  async onSaveFinished() {
+    if (this.tabId !== undefined) {
+      await this.tabService.syncExistingUserTab(this.tabId);
+    }
+    this.onWindowClose();
+  }
+
   async saveAndClose() {
     try {
       var tab = await this.tabService.getTabById(this.tabId!);
