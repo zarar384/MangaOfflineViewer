@@ -19,8 +19,7 @@
  *   - `<img`                -> only consulted when no real `src="data:image/` belongs to this same
  *                              tag; once the tag's own `>` is seen, resolves one fallback attribute
  *                              (`data-original-src`/`data-src`/`data-srcset`/`srcset`, in that
- *                              priority) exactly like the old DOM-based parser did per `<img>`
- *                              element - see `resolveImgSrcAttribute` and `IMG_SRC_ATTR_PRIORITY`.
+ *                              priority) - see `resolveImgSrcAttribute` and `IMG_SRC_ATTR_PRIORITY`.
  *
  * Matching `src="data:image/` requires an attribute-name boundary check (the char right before it
  * must not be a letter/digit/hyphen): without it, that literal text is also a substring of
@@ -60,13 +59,11 @@ const MAX_MARKER_LEN = Math.max(...SCAN_MARKERS.map(m => m.length));
 
 /**
  * Attribute names checked, in priority order, when resolving which value an `<img>` tag's image
- * source should use - mirrors what the old DOM-based parser (`parseHTMLForImages` in
- * `file-parsing.ts`) did per element: `img.getAttribute('src') || img.getAttribute('data-original-src')
- * || img.getAttribute('data-src') || img.getAttribute('data-srcset') || img.getAttribute('srcset')`.
+ * source should use: `src`, `data-original-src`, `data-src`, `data-srcset`, then `srcset`.
  * Only the first PRESENT attribute is ever used, regardless of whether its value turns out to be a
  * supported `data:image/...;base64,...` source - the remaining attributes are never consulted, even
- * if one of them would have held usable image data. This matches the old semantics exactly (it also
- * never "fell through" to a lower-priority attribute just because the winning one wasn't fetchable).
+ * if one of them would have held usable image data. Resolution therefore never falls through to a
+ * lower-priority attribute just because the winning value is not fetchable.
  */
 const IMG_SRC_ATTR_PRIORITY = ['src', 'data-original-src', 'data-src', 'data-srcset', 'srcset'] as const;
 
