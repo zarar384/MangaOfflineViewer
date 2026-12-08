@@ -2,7 +2,7 @@ import Dexie, { Table } from "dexie";
 import { Page } from "../models/page.model";
 import { Tab } from "../models/tab.model";
 import { Bookmark } from "../models/bookmark";
-import { DB_NAME, DB_VERSION, STORE_BOOKMARKS, STORE_CHAPTERS, STORE_PAGES, STORE_TABS } from "../db.config";
+import { DB_NAME, STORE_BOOKMARKS, STORE_CHAPTERS, STORE_PAGES, STORE_TABS } from "../db.config";
 import { numericNameSort } from "../../shared/utils/file-parsing";
 import { Chapter } from "../models/chapter.model";
 import { UserTab } from "../models/usertab";
@@ -304,16 +304,3 @@ export class MangaDB extends Dexie {
 }
 
 export const db = new MangaDB();
-//db.delete();
-// RECREATE DB IF VERSION DB != DB_VERSION
-// db.open().then(async () => {
-//   console.log('Current DB version:', db.verno);
-
-//   if (db.verno !== DB_VERSION) {
-//     console.warn('DB version mismatch => recreating');
-
-//     await db.delete();
-
-//     location.reload();
-//   }
-// });
