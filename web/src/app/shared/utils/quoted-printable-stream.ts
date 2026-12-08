@@ -1,12 +1,11 @@
 /**
  * Incremental (chunk-based) quoted-printable decode/encode.
  *
- * These mirror decodeQuotedPrintable()/encodeQuotedPrintable() in file-parsing.ts BYTE-FOR-BYTE
- * (including their non-strict-RFC quirks, e.g. no 76-column soft wrap on encode), but never
- * require the whole document to be materialized as one string. Each function processes one
- * chunk at a time and carries a tiny bit of state (at most a few characters) across calls so a
- * pattern split across a chunk boundary (e.g. "=" / "4" / "1" arriving in three different reads)
- * is still decoded/encoded correctly.
+ * The output remains byte-for-byte compatible with MangaOfflineViewer's existing MHTML format,
+ * including its non-strict-RFC behavior (for example, encoding does not insert 76-column soft
+ * wraps). The functions never require the whole document to be materialized as one string. Each
+ * processes one chunk at a time and carries a few characters of state across calls so patterns
+ * split across chunk boundaries (for example, "=" / "4" / "1") are handled correctly.
  *
  * Usage:
  *   let state = createQPDecodeState();
@@ -52,8 +51,8 @@ const DECODE_PLAIN_RUN = /[^=]+/y;
 const ENCODE_PLAIN_RUN = /[\x21-\x3C\x3E-\x7E]+/y;
 
 /**
- * Decodes one chunk of quoted-printable text. Equivalent to running decodeQuotedPrintable()
- * on the concatenation of all chunks ever passed in (plus finalizeQPDecode() at the end).
+ * Decodes one chunk of quoted-printable text. Combined with finalizeQPDecode(), this applies the
+ * format's decoding rules to the concatenation of all chunks.
  */
 export function decodeQuotedPrintableChunk(chunk: string, state: QPDecodeState): { output: string; state: QPDecodeState } {
   const input = state.pending + chunk;
@@ -120,14 +119,14 @@ export function decodeQuotedPrintableChunk(chunk: string, state: QPDecodeState):
   return { output: out, state: { pending: '' } };
 }
 
-/** Flushes whatever trailing text could not be resolved (matches original's "no match -> literal" behavior). */
+/** Flushes unresolved trailing text as literals. */
 export function finalizeQPDecode(state: QPDecodeState): string {
   return state.pending;
 }
 
 /**
- * Encodes one chunk of raw text as quoted-printable. Equivalent to running encodeQuotedPrintable()
- * on the concatenation of all chunks ever passed in (plus finalizeQPEncode() at the end).
+ * Encodes one chunk of raw text as quoted-printable. Combined with finalizeQPEncode(), this
+ * applies the format's encoding rules to the concatenation of all chunks.
  */
 export function encodeQuotedPrintableChunk(chunk: string, state: QPEncodeState): { output: string; state: QPEncodeState } {
   let out = '';

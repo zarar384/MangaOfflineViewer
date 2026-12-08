@@ -1,20 +1,3 @@
-export function decodeQuotedPrintable(input: string): string {
-  if (!input) return input;
-
-  // delete "soft line breaks" =\r\n or =\n
-  let s = input.replace(/=\r?\n/g, '');
-
-  s = s.replace(/=([0-9A-F]{2})/gi, (_, hex) => {
-    try {
-      return String.fromCharCode(parseInt(hex, 16));
-    } catch {
-      return '';
-    }
-  });
-
-  return s;
-}
-
 // sorts file names numerically when possible
 export function numericNameSort(a: string, b: string) {
   // extract a number from a name
@@ -31,16 +14,6 @@ export function calculateProgress(start: number, end: number, index: number, tot
   if (total === 0) return end;
   const step = (end - start) / total;
   return Math.min(end, Math.floor(start + step * index));
-}
-
-export function encodeQuotedPrintable(str: string): string {
-  return str.replace(/[^\x20-\x7E\r\n]/g, chr => {
-    if (chr === '\r' || chr === '\n') return chr;
-    return '=' + chr.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0');
-  }).replace(/ /g, (match, offset, original) => {
-    if (offset === original.length - 1 || original[offset + 1] === '\r' || original[offset + 1] === '\n') return '=20';
-    return ' ';
-  }).replace(/\t/g, '=09').replace(/=$/gm, '=3D');
 }
 
 export async function blobToDataURL(blob: Blob, signal?: AbortSignal): Promise<string> {
