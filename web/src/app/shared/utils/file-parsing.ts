@@ -10,12 +10,6 @@ export function numericNameSort(a: string, b: string) {
 export function generateId(): string { return Math.random().toString(36).slice(2, 9); }
 export function sleepIfNeeded() { return new Promise(r => setTimeout(r, 0)); }
 
-export function calculateProgress(start: number, end: number, index: number, total: number): number {
-  if (total === 0) return end;
-  const step = (end - start) / total;
-  return Math.min(end, Math.floor(start + step * index));
-}
-
 export async function blobToDataURL(blob: Blob, signal?: AbortSignal): Promise<string> {
   signal?.throwIfAborted();
   return new Promise((resolve, reject) => {

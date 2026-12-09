@@ -73,13 +73,6 @@ export function decodeBase64Chunk(chunk: string, state: Base64DecodeState): { ou
   return { output: out.subarray(0, o), state: { pending: input.slice(usableLen) } };
 }
 
-/** Flushes leftover base64 characters. Only non-empty for malformed/truncated input. */
-export function finalizeBase64Decode(state: Base64DecodeState): Uint8Array {
-  if (state.pending.length === 0) return new Uint8Array(0);
-  console.warn(`Base64 stream ended with ${state.pending.length} incomplete trailing character(s); ignoring.`);
-  return new Uint8Array(0);
-}
-
 /** Encodes one chunk of bytes into base64 text, carrying any leftover 1-2 bytes forward. */
 export function encodeBase64Chunk(bytes: Uint8Array, state: Base64EncodeState): { output: string; state: Base64EncodeState } {
   const combinedLength = state.pendingBytes.length + bytes.length;
