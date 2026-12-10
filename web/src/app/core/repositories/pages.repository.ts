@@ -54,10 +54,6 @@ export const PAGES_SEED: Page[] = [
 export class PagesRepository {
   constructor() { }
 
-  async put(page: Page) {
-    return db.pages.put(page);
-  }
-
   async get(id: number) {
     return db.pages.get(id);
   }
@@ -106,28 +102,6 @@ export class PagesRepository {
     return ordering.map(page => page.id);
   }
 
-  async getAll(tabId: number, chapterId?: number): Promise<Page[]> {
-    try {
-      if (!tabId) return [];
-
-      if (chapterId !== undefined) {
-        return this.getByChapter(tabId, chapterId);
-      }
-
-      return await db.pages
-        .where('[tabId+chapterOrder+order]')
-        .between(
-          [tabId, Dexie.minKey, Dexie.minKey],
-          [tabId, Dexie.maxKey, Dexie.maxKey]
-        )
-        .toArray();
-
-    } catch (e) {
-      console.error('Dexie getAll error', e);
-      return [];
-    }
-  }
-
   // get only page ids to avoid loading src blobs into memory
   async getMeta(tabId: number, chapterId?: number): Promise<PageMeta[]> {
     const result: PageMeta[] = [];
@@ -163,53 +137,6 @@ export class PagesRepository {
     }
   }
 
-  async getMetaByChapterWithPrevPages(tabId: number, chapterId: number, takeFromPrevious: number): Promise<PageMeta[]> {
-    const chapter = await db.chapters.get(chapterId);
-
-    if (!chapter) {
-      return [];
-    }
-    const chapterOrder = chapter.order;
-    const currentPagesPromise = this.getByChapterOrder(tabId, chapterOrder);
-
-    const prevChapterOrderPromise = db.chapters
-      .where('[tabId+order]')
-      .between(
-        [tabId, Dexie.minKey],
-        [tabId, chapterOrder],
-        true,
-        false
-      )
-      .last()
-      .then(ch => ch?.order ?? null);
-
-    // wait both
-    const [currentPages, prevOrder] = await Promise.all([
-      currentPagesPromise,
-      prevChapterOrderPromise
-    ]);
-
-    // previos doesn't exist 
-    if (prevOrder == null || takeFromPrevious <= 0) {
-      return currentPages;
-    }
-
-    // take only needed amount of pages from previous chapter and merge with current
-    const prevPages = await db.pages
-      .where('[tabId+chapterOrder+order]')
-      .between(
-        [tabId, prevOrder, Dexie.minKey],
-        [tabId, prevOrder, Dexie.maxKey]
-      )
-      .reverse()                // last pages first
-      .limit(takeFromPrevious)
-      .toArray();
-
-    prevPages.reverse();
-
-    return prevPages.concat(currentPages);
-  }
-
   async getMetaByChapter(chapterId: number): Promise<PageMeta[]> {
     const pages = await db.pages
       .where('chapterId')
@@ -220,13 +147,6 @@ export class PagesRepository {
       ...p,
       src: null
     }));
-  }
-
-  async getByChapterOrder(tabId: number, chapterOrder: number) {
-    return db.pages
-      .where('[tabId+chapterOrder]')
-      .equals([tabId, chapterOrder])
-      .sortBy('order');
   }
 
   async getByChapter(tabId: number, chapterId: number) {
@@ -243,32 +163,4 @@ export class PagesRepository {
       .count();
   }
 
-  async getFirstPage(chapterId: number) {
-    const pages = await db.pages
-      .where('chapterId')
-      .equals(chapterId)
-      .sortBy('order');
-
-    return pages[0] ?? null;
-  }
-
-  async delete(id: number) {
-    return db.pages.delete(id);
-  }
-
-  async deleteByTab(tabId: number) {
-    return db.pages.where('tabId').equals(tabId).delete();
-  }
-
-  async bulkAdd(pages: Page[]) {
-    return db.pages.bulkAdd(pages);
-  }
-
-  async bulkPut(pages: Page[]) {
-    return db.pages.bulkPut(pages);
-  }
-
-  async count(tabId: number) {
-    return db.pages.where('tabId').equals(tabId).count();
-  }
 }

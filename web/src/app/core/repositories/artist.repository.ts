@@ -15,16 +15,6 @@ export class ArtistsRepository {
     return id as number;
   }
 
-  async update(artist: Artist): Promise<number> {
-    const id = await db.artists.put(artist);
-
-    return id as number;
-  }
-
-  async delete(id: number): Promise<void> {
-    await db.artists.delete(id);
-  }
-
   async get(id: number): Promise<Artist | undefined> {
     return db.artists.get(id);
   }
@@ -32,12 +22,6 @@ export class ArtistsRepository {
   async getByIds(ids: readonly number[]): Promise<Artist[]> {
     return (await db.artists.bulkGet([...ids]))
       .filter((artist): artist is Artist => artist !== undefined);
-  }
-
-  async getAll(): Promise<Artist[]> {
-    return db.artists
-      .orderBy('name')
-      .toArray();
   }
 
   async search(query: string): Promise<Artist[]> {

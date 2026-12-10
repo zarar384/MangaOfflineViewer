@@ -78,15 +78,6 @@ export class TabsRepository {
     return db.tabs.orderBy('updatedAt').reverse().toArray();
   }
 
-  async getTotalCount(): Promise<number> {
-    return db.tabs.count();
-  }
-
-  async getPaged(page: number, perPage: number): Promise<Tab[]> {
-    const offset = (page - 1) * perPage;
-    return db.tabs.orderBy('id').offset(offset).limit(perPage).toArray();
-  }
-
   async setBlurred(tabId: number, isBlurred: boolean): Promise<void> {
     // update only the isBlurred; keep activity order unchanged
     const tab = await db.tabs.update(tabId, { isBlurred });

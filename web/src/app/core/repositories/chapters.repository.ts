@@ -51,34 +51,12 @@ export class ChaptersRepository {
 
   constructor() { }
 
-  async add(chapter: Chapter): Promise<number> {
-    chapter.createdAt = chapter.createdAt ?? Date.now();
-    chapter.updatedAt = Date.now();
-    const id = await db.chapters.put(chapter);
-    return id as number;
-  }
-
-  async update(chapter: Chapter): Promise<number> {
-    chapter.updatedAt = Date.now();
-    chapter.createdAt = chapter.createdAt ?? Date.now();
-    const id = await db.chapters.put(chapter);
-
-    await this.reorder(chapter.tabId, await this.getAll(chapter.tabId));
-    return id as number;
-  }
-
   async delete(id: number): Promise<void> {
     await db.transaction('rw', db.pages, db.bookmarks, db.chapters, async () => {
       await db.pages.where('chapterId').equals(id).delete();
       await db.bookmarks.where('chapterId').equals(id).delete();
       await db.chapters.delete(id);
     });
-  }
-
-  async deleteByTab(tabId: number): Promise<void> {
-    await db.pages.where('tabId').equals(tabId).delete();
-    await db.bookmarks.where('tabId').equals(tabId).delete();
-    await db.chapters.where('tabId').equals(tabId).delete();
   }
 
   async get(id: number): Promise<Chapter | undefined> {
@@ -90,13 +68,6 @@ export class ChaptersRepository {
       .where('tabId')
       .equals(tabId)
       .sortBy('order');
-  }
-
-  async count(tabId: number): Promise<number> {
-    return db.chapters
-      .where('tabId')
-      .equals(tabId)
-      .count();
   }
 
   async addNext(tabId: number, chapterLabel: string): Promise<number> {
@@ -152,16 +123,6 @@ export class ChaptersRepository {
       .last();
   }
 
-
-  async hasNextChapter(currentChapterId: number): Promise<boolean> {
-    const nextChapter = await this.getNextChapter(currentChapterId);
-    return !!nextChapter; // to boolean
-  }
-
-  async hasPrevChapter(currentChapterId: number): Promise<boolean> {
-    const prevChapter = await this.getPrevChapter(currentChapterId);
-    return !!prevChapter; // to boolean
-  }
 
   async reorder(tabId: number, reordered: Chapter[]): Promise<void> {
 
