@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, Output, computed } from '@angular/core';
+import { Component, EventEmitter, Output, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MolvPaginationComponent } from '../../shared/components/molv-pagination/molv-pagination.component';
 import { TabsService } from '../../core/services/tabs.service';
@@ -28,13 +28,11 @@ import { MolvLoaderComponent } from '../../shared/components/molv-loader/molv-lo
 })
 export class MangaHomeComponent {
 
-  @Input() activeManga: number | null = null;
   @Output() mangaSelected = new EventEmitter<number | null>();
 
   readonly page;
   readonly perPage;
 
-  showSettingsWindow = true;
   showEditWindow = false;
   tab: Tab | null = null;
 
@@ -59,18 +57,12 @@ export class MangaHomeComponent {
   }
 
   onTabSelected(id: number) {
-    this.activeManga = id;
     this.mangaSelected.emit(id);
   }
 
   onMangaToEditSelected(tab: Tab) {
     this.tab = tab;
     this.openEditWindow();
-  }
-
-  // windows 
-  onSettingsWindowHide() {
-    this.showSettingsWindow = false;
   }
 
   openEditWindow() {

@@ -19,8 +19,6 @@ export class AppComponent {
 
   private updates = inject(SwUpdate, { optional: true });
 
-  showUpdate = false;
-
   constructor(
     private seedService: SeedService,
     private loading: LoadingService,

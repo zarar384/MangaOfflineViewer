@@ -15,16 +15,6 @@ export class TagsRepository {
     return id as number;
   }
 
-  async update(tag: Tag): Promise<number> {
-    const id = await db.tags.put(tag);
-
-    return id as number;
-  }
-
-  async delete(id: number): Promise<void> {
-    await db.tags.delete(id);
-  }
-
   async get(id: number): Promise<Tag | undefined> {
     return db.tags.get(id);
   }
@@ -32,12 +22,6 @@ export class TagsRepository {
   async getByIds(ids: readonly number[]): Promise<Tag[]> {
     return (await db.tags.bulkGet([...ids]))
       .filter((tag): tag is Tag => tag !== undefined);
-  }
-
-  async getAll(): Promise<Tag[]> {
-    return db.tags
-      .orderBy('name')
-      .toArray();
   }
 
   async search(query: string): Promise<Tag[]> {

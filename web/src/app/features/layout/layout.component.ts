@@ -1,4 +1,4 @@
-import { Component, computed, effect, OnInit, signal, ViewChild } from '@angular/core';
+import { Component, computed, effect, OnInit, signal } from '@angular/core';
 import { NavbarComponent } from '../navbar/navbar.component';
 import { MangaHomeComponent } from '../home/manga-home.component';
 import { CommonModule } from '@angular/common';
@@ -28,8 +28,6 @@ import { SidebarComponent } from '../sidebar/sidebar.component';
   styleUrls: ['./layout.component.css'],
 })
 export class LayoutComponent implements OnInit {
-  @ViewChild(MangaHomeComponent) homeComp!: MangaHomeComponent;
-
   get selectedMangaId() {
     return this.uiState.selectedMangaId();
   }

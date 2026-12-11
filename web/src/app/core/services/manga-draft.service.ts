@@ -18,9 +18,6 @@ export class MangaDraftService {
 
   private _draft = signal<MangaDraft | null>(null);
 
-  // expose the draft as a readonly signal
-  draft = this._draft.asReadonly();
-
   private saveTimeout: any;
 
   constructor() {
@@ -107,61 +104,6 @@ export class MangaDraftService {
     });
   }
 
-  // CHAPTERS
-  addChapter(chapter: Chapter) {
-    const current = this._draft();
-    if (!current) return;
-
-    this._draft.set({
-      ...current,
-      chapters: [...current.chapters, chapter]
-    });
-  }
-
-  updateChapter(id: number, patch: Partial<Chapter>) {
-    const current = this._draft();
-    if (!current) return;
-
-    this._draft.set({
-      ...current,
-      chapters: current.chapters.map(c =>
-        c.id === id ? { ...c, ...patch } : c
-      )
-    });
-  }
-
-  deleteChapter(id: number) {
-    const current = this._draft();
-    if (!current) return;
-
-    this._draft.set({
-      ...current,
-      chapters: current.chapters.filter(c => c.id !== id)
-    });
-  }
-
-
-  // PAGES
-  addPage(page: Page) {
-    const current = this._draft();
-    if (!current) return;
-
-    this._draft.set({
-      ...current,
-      pages: [...current.pages, page]
-    });
-  }
-
-  deletePage(id: number) {
-    const current = this._draft();
-    if (!current) return;
-
-    this._draft.set({
-      ...current,
-      pages: current.pages.filter(p => p.id !== id)
-    });
-  }
-
  // GETTERS
   getDraft() {
     return this._draft();
@@ -171,11 +113,4 @@ export class MangaDraftService {
     return this._draft()?.tab ?? null;
   }
 
-  getChapters() {
-    return this._draft()?.chapters ?? [];
-  }
-
-  getPages() {
-    return this._draft()?.pages ?? [];
-  }
 }

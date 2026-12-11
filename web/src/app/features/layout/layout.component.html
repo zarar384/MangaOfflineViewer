@@ -1,7 +1,6 @@
 <div class="app-shell">
 
   <app-manga-navbar
-    [activeManga]="selectedMangaId"
     (mangaSelected)="onMangaSelected($event)"
     (openUploadWindowClicked)="onOpenUploadWindowClicked()"
     (openSettingsWindowClicked)="onOpenSettingsWindowClicked()">
@@ -26,7 +25,6 @@
         @if(viewMode === ViewMod.Home)
         {
           <app-manga-home
-            [activeManga]="selectedMangaId"
             (mangaSelected)="onMangaSelected($event)">
           </app-manga-home>
         }

@@ -1,37 +1,18 @@
-import { computed, Injectable, signal } from '@angular/core';
+import { Injectable, signal } from '@angular/core';
 import { ViewMod } from '../../shared/enums/viewmod.enum';
-
-interface ReaderState {
-  tabId: number;
-  chapterId: number;
-  page: number;
-}
 
 @Injectable({ providedIn: 'root' })
 export class UiStateService {
   private storageKey = 'ui-state';
 
-  private refreshTabsSignal = signal(0);
-
   // signals
   private updateAvailableSignal = signal(false);
   updateAvailable = this.updateAvailableSignal.asReadonly();
 
-  private editModeSignal = signal<boolean>(false);
-  editMode = this.editModeSignal.asReadonly();
-
-  private openedChaptersSignal = signal<number[]>([]);
-  openedChapters = this.openedChaptersSignal.asReadonly();
-
-  private readerStateSignal = signal<ReaderState | null>(null);
-  readerState = this.readerStateSignal.asReadonly();
-
   // View mode
   private currentViewSignal = signal<ViewMod>(ViewMod.Home);
-  private nextViewSignal = signal<ViewMod | null>(null);
 
   currentView = this.currentViewSignal.asReadonly();
-  nextView = this.nextViewSignal.asReadonly();
 
   // Upload window
   private uploadWindowSignal = signal(false);
@@ -65,14 +46,6 @@ export class UiStateService {
     this.showBlurredContentSignal.set(saved.showBlurredContent === true);
     this.hideBlurredContentSignal.set(saved.hideBlurredContent === true);
 
-    if (saved.openedChapters) {
-      this.openedChaptersSignal.set(saved.openedChapters);
-    }
-
-    if (saved.readerState) {
-      this.readerStateSignal.set(saved.readerState);
-    }
-
     if (saved.viewMode) {
       this.currentViewSignal.set(saved.viewMode);
     }
@@ -100,55 +73,13 @@ export class UiStateService {
     return state[key] ?? null;
   }
 
-  // EDIT MODE
-  setEditMode(value: boolean) {
-    this.editModeSignal.set(value);
-  }
-
-  // CHAPTER TOGGLE
-  toggleChapter(id: number) {
-    const current = this.openedChaptersSignal();
-    const exists = current.includes(id);
-
-    const updated = exists
-      ? current.filter(c => c !== id)
-      : [...current, id];
-
-    this.openedChaptersSignal.set(updated);
-    this.saveState({ openedChapters: updated });
-  }
-
-  isChapterOpen(id: number): boolean {
-    return this.openedChaptersSignal().includes(id);
-  }
-
-  // READER STATE
-  openReader(state: ReaderState) {
-    this.readerStateSignal.set(state);
-    this.saveState({ readerState: state });
-  }
-
-  // TABS REFRESH
-  refreshTabs = computed(() => this.refreshTabsSignal());
-
-  triggerRefreshTabs() {
-    this.refreshTabsSignal.update(v => v + 1);
-  }
-
   // VIEW MODE
   async navigate(to: ViewMod) {
     const from = this.currentViewSignal();
 
     if (from === to) return;
 
-    this.nextViewSignal.set(to);
-
-    // Maybe add loading...
-    // await new Promise(r => setTimeout(r, 300));
-
     this.currentViewSignal.set(to);
-    this.nextViewSignal.set(null);
-
     this.saveState({ viewMode: to });
   }
 

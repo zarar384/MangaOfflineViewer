@@ -6,7 +6,6 @@ import { MolvDropUploaderComponents } from '../../../shared/components/molv-drop
 import { WindowComponent } from "../../../shared/components/window/window.component";
 import { Subject } from 'rxjs';
 import { TabsService } from "../../../core/services/tabs.service";
-import { ViewMod } from "../../../shared/enums/viewmod.enum";
 import { Chapter } from "../../../core/models/chapter.model";
 import { TranslocoPipe } from "@jsverse/transloco";
 import { LanguageService } from "src/app/core/services/language.service";
@@ -22,7 +21,6 @@ export class EditTabWindowComponent implements OnChanges {
   @Input() isVisible = false;
   @Input() tabId: number | undefined = undefined;
   @Input() fileName: string | undefined = undefined;
-  @Input() viewMode: ViewMod | undefined = undefined;
   @Output() closeWindow = new EventEmitter<void>();
 
   saveAll$ = new Subject<[Tab, Chapter | undefined]>();
@@ -50,13 +48,8 @@ export class EditTabWindowComponent implements OnChanges {
     }
   }
 
-  onUploadFinished() {
-    console.log('EditTabWindowComponent - onUploadFinished');
-  }
-
   onWindowClose() {
     this.localFileName = undefined;
-    this.viewMode = undefined;
     this.clearAll$.next();
     this.closeWindow.emit();
   }

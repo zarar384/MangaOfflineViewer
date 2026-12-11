@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, EventEmitter, Input, Output, signal, computed, inject } from '@angular/core';
+import { Component, EventEmitter, Output, computed, inject } from '@angular/core';
 import { TabsService } from '../../core/services/tabs.service';
 import { UiStateService } from '../../core/services/ui-state.service';
 import { MolvTabsComponent } from '../../shared/components/molv-tabs/molv-tabs.component';
@@ -21,16 +21,11 @@ export class NavbarComponent {
   private uiState = inject(UiStateService);
   private draftService = inject(MangaDraftService);
 
-  @Input() activeManga: number | null = null;
   @Output() mangaSelected = new EventEmitter<number | null>();
   @Output() openUploadWindowClicked = new EventEmitter<void>();
   @Output() openSettingsWindowClicked = new EventEmitter<void>();
 
   selectedMangaId = this.uiState.selectedMangaId;
-
-  // page & perPage as signals (read-only)
-  page = computed(() => this.uiState.getValue<number>('page') ?? 1);
-  perPage = computed(() => this.uiState.getValue<number>('perPage') ?? 10);
 
   // just for easier template access
   readonly ViewMod = ViewMod;
