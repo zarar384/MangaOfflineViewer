@@ -23,7 +23,6 @@ export class WindowComponent implements OnInit {
   @Input() blockBackground = true;
 
   @Output() close = new EventEmitter<void>();
-  @Output() hide = new EventEmitter<void>();
 
   constructor(private uiState: UiStateService) { }
   ngOnInit() {
@@ -34,7 +33,6 @@ export class WindowComponent implements OnInit {
   }
 
   onClose() { this.close.emit(); }
-  onHide() { this.hide.emit(); }
 
   isCollapsed = false;
   isTransparent = false;

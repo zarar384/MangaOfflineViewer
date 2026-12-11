@@ -40,10 +40,8 @@ export class ReaderSettingsWindowComponent implements OnChanges {
   @Input() selectedPageId: number | null = null;
 
   @Output() closeWindow = new EventEmitter<void>();
-  @Output() gapChange = new EventEmitter<number>();
   @Output() modeChange = new EventEmitter<ReadingMode>();
   @Output() gapLevelChange = new EventEmitter<number>();
-  @Output() selectedBookmarkIdChange = new EventEmitter<number | null>();
   @Output() downloadModChange = new EventEmitter<FileFormat>();
 
   @Output() exportButtonClicked = new EventEmitter<FileFormat>();

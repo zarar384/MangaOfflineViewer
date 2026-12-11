@@ -127,7 +127,6 @@ export class TabsService {
 
   async deleteTab(id: number) {
     await this.repo.delete(id);
-    await this.userTabsRepo.delete(id);
     await this.refresh();
   }
 
@@ -370,12 +369,6 @@ export class TabsService {
       console.error('Failed to load manga library', error);
       this.library.update(current => ({ ...current, status: 'error' }));
     }
-  }
-
-  async removeTab(id: number) {
-    await this.repo.delete(id);
-    await this.userTabsRepo.delete(id);
-    await this.refresh();
   }
 
   async refresh() {

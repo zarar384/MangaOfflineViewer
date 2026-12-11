@@ -69,22 +69,6 @@ export class ObjectUrlService {
     }
   }
 
-  revokeByPrefix(prefix: string) {
-    for (const [key, url] of this.cache) {
-      if (key.startsWith(prefix)) {
-        URL.revokeObjectURL(url);
-        this.cache.delete(key);
-      }
-    }
-  }
-
-  revokeAll() {
-    this.cache.forEach(url => URL.revokeObjectURL(url));
-    this.cache.clear();
-    this.owned.forEach(entries => entries.forEach(entry => URL.revokeObjectURL(entry.url)));
-    this.owned.clear();
-  }
-
   private releaseOwnedEntry(
     key: string,
     entry: { src: Blob | string; url: string; owners: Set<string> }

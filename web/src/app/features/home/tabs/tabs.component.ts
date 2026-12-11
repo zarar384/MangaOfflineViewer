@@ -104,7 +104,7 @@ export class TabsComponent {
   async remove(id: number) {
     try {
       this.loading.show();
-      await this.tabsService.removeTab(id);
+      await this.tabsService.deleteTab(id);
       await this.storageInfo.refresh();
     } finally {
       this.loading.hide();

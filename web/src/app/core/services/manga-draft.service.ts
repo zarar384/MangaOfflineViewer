@@ -18,7 +18,7 @@ export class MangaDraftService {
 
   private _draft = signal<MangaDraft | null>(null);
 
-  private saveTimeout: any;
+  private saveTimeout: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
     this.loadFromStorage();
@@ -34,9 +34,7 @@ export class MangaDraftService {
         return;
       }
 
-      this.saveTimeout = setTimeout(() => {
-        localStorage.setItem(this.STORAGE_KEY, JSON.stringify(value));
-      }, 300);
+      this.saveTimeout = setTimeout(() => this.flush(), 300);
     });
   }
 
@@ -81,6 +79,7 @@ export class MangaDraftService {
 
   
   clear() {
+    clearTimeout(this.saveTimeout);
     this._draft.set(null);
     localStorage.removeItem(this.STORAGE_KEY);
   }
