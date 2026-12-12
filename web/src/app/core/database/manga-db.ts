@@ -8,6 +8,7 @@ import { Chapter } from "../models/chapter.model";
 import { UserTab } from "../models/usertab";
 import { Tag } from "../models/tag.model";
 import { Artist } from "../models/artist.model";
+import { ReadingProgress } from "../models/reading-progress.model";
 
 export class MangaDB extends Dexie {
   importDrafts!: Table<{ id?: number; createdAt: number; src: Blob | string }, number>;
@@ -18,6 +19,7 @@ export class MangaDB extends Dexie {
   userTabs!: Table<UserTab, number>;
   artists!: Table<Artist, number>;
   tags!: Table<Tag, number>;
+  readingProgress!: Table<ReadingProgress, number>;
 
   constructor() {
     super(DB_NAME);
@@ -288,6 +290,9 @@ export class MangaDB extends Dexie {
 
     // v17: temporary import payloads. Existing library records keep their schema.
     this.version(17).stores({ importDrafts: '++id, createdAt' });
+
+    // v18: one automatic reading position per manga.
+    this.version(18).stores({ readingProgress: 'tabId, lastReadAt' });
 
     // future migrations can be added like version(n).upgrade(...)
     // example

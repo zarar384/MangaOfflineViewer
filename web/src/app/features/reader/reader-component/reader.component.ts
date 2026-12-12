@@ -1,4 +1,4 @@
-﻿import { AfterViewInit, Component, QueryList, ViewChildren, ElementRef, OnDestroy, effect, DestroyRef, untracked, ViewChild } from '@angular/core';
+﻿import { AfterViewInit, Component, QueryList, ViewChildren, ElementRef, OnDestroy, HostListener, effect, DestroyRef, untracked, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Page } from '../../../core/models/page.model';
 import { LoadingService } from '../../../core/services/loading.service';
@@ -317,6 +317,7 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
             // can immediately continue to the next/previous chapter.
             if (isOpen) {
               this.reader.resetIsOpen();
+              if (target && !userScrolled) this.queueReadingProgress(currentPageId);
               const currentIndex = this.pageIndexMap.get(currentPageId) ?? startIndex;
 
               this.tryLoadAdjacentChapters(currentIndex, { allowPrev: true, allowNext: true });
@@ -386,6 +387,7 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
 
           if (anchorId != null) {
             this.scrollToPageImmediately(anchorId);
+            this.queueReadingProgress(anchorId);
           }
 
           requestAnimationFrame(() => {
@@ -518,9 +520,16 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
 
   private destroyed = false;
 
+  @HostListener('document:visibilitychange', ['$event'])
+  @HostListener('window:pagehide', ['$event'])
+  onReadingVisibilityChange(event: Event): void {
+    if (document.hidden || event.type === 'pagehide') this.reader.flushReadingProgress();
+  }
+
   /** Releases reader-owned observers, listeners and cached resources. */
   ngOnDestroy(): void {
     this.destroyed = true;
+    this.reader.flushReadingProgress();
     this.observer?.disconnect();
     this.gestureEngine.detach();
     this.observedPageIds.clear();
@@ -820,6 +829,13 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
       this.reader.setCurrentPageBookmark(anchorId);
     }
 
+    // Scroll uses the same top edge as rotation. The HUD may already show the next page.
+    if (this.reader.mode() !== 'scroll') {
+      this.queueReadingProgress(anchorId);
+    } else if (resizePageId !== null && resizeProgress !== null) {
+      this.queueReadingProgress(resizePageId, resizeProgress);
+    }
+
     const previousChapterId = this.reader.chapterId();
     this.updateActiveChapter(anchorId);
     const chapterId = this.reader.chapterId();
@@ -838,6 +854,13 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
         this.tryLoadAdjacentChapters(index, { allowPrev, allowNext });
       }
     }
+  }
+
+  private queueReadingProgress(pageId: number, progress = 0): void {
+    if (this.destroyed || this.reader.isOpen()) return;
+    const index = this.pageIndexMap.get(pageId);
+    const page = index === undefined ? undefined : this.pages[index];
+    if (page?.id === pageId) this.reader.queueReadingProgress(page, progress);
   }
 
   /** Installs the throttled scroll listener that complements the observer. */
@@ -1310,6 +1333,7 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
           pageMode,
           0
         );
+        if (navToken === this.navToken) this.queueReadingProgress(pageId);
       }
 
       this.reader.setCurrentPage(pageId);

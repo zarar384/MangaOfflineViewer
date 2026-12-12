@@ -1,4 +1,6 @@
-import { Injectable, signal, computed } from '@angular/core';
+import { Injectable, signal, computed, inject } from '@angular/core';
+import { ReadingProgress } from '../models/reading-progress.model';
+import { ReadingProgressRepository } from '../repositories/reading-progress.repository';
 import { PageMeta } from 'src/app/shared/models/page-meta.model';
 import { ReadingMode } from '../../features/reader/engine/interfaces/reader-settings.interface';
 
@@ -7,6 +9,10 @@ import { ReadingMode } from '../../features/reader/engine/interfaces/reader-sett
  */
 @Injectable({ providedIn: 'root' })
 export class ReaderService {
+
+  private readonly progressRepo = inject(ReadingProgressRepository);
+  private lastProgress: { position: ReadingProgress; onlyIfMissing: boolean } | null = null;
+  private progressSaveTimer: ReturnType<typeof setTimeout> | null = null;
 
   private _mangaId = signal<number | null>(null);
 
@@ -81,6 +87,8 @@ export class ReaderService {
 
   /** Closes reader and clears state. */
   close(): void {
+    this.flushReadingProgress();
+    this.lastProgress = null;
     this._pagesUpdateKind.set('reset');
     this._isOpen.set(false);
     this._mangaId.set(null);
@@ -107,6 +115,41 @@ export class ReaderService {
   setCurrentPageBookmark(pageId: number): void {
     if (this._currentPageBookmark() !== pageId)
       this._currentPageBookmark.set(pageId);
+  }
+
+  /** Coalesce viewport updates without blocking scrolling or navigation. */
+  queueReadingProgress(page: PageMeta, progress = 0): void {
+    if (page.id == null || page.tabId !== this._mangaId()) return;
+
+    const previous = this.lastProgress?.position;
+    if (previous?.pageId === page.id && previous.progress === progress) return;
+
+    // Single opens at the top on reload. Keep an existing position until the reader moves.
+    const onlyIfMissing = !previous && page.chapterId == null &&
+      page.id === this._pages()[0]?.id && progress === 0;
+    this.lastProgress = {
+      position: {
+        tabId: page.tabId,
+        chapterId: page.chapterId ?? null,
+        pageId: page.id,
+        progress,
+        lastReadAt: Date.now()
+      },
+      onlyIfMissing
+    };
+    this.progressSaveTimer ??= setTimeout(() => this.flushReadingProgress(), 400);
+  }
+
+  flushReadingProgress(): void {
+    if (this.progressSaveTimer === null || !this.lastProgress) return;
+    clearTimeout(this.progressSaveTimer);
+    this.progressSaveTimer = null;
+
+    const snapshot = this.lastProgress;
+    void this.progressRepo.put(snapshot.position, snapshot.onlyIfMissing).catch(error => {
+      if (this.lastProgress === snapshot) this.lastProgress = null;
+      console.warn('Failed to save reading progress', error);
+    });
   }
 
   /** Updates active chapter inferred from visible page. */

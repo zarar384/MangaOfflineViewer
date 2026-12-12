@@ -60,12 +60,13 @@ export class TabsRepository {
   }
 
   async delete(id: number): Promise<void> {
-    await db.transaction('rw', db.tabs, db.pages, db.bookmarks, db.chapters, db.userTabs, async () => {
+    await db.transaction('rw', [db.tabs, db.pages, db.bookmarks, db.chapters, db.userTabs, db.readingProgress], async () => {
       await db.tabs.delete(id);
       await db.pages.where('tabId').equals(id).delete();
       await db.bookmarks.where('tabId').equals(id).delete();
       await db.chapters.where('tabId').equals(id).delete();
       await db.userTabs.where('tabId').equals(id).delete();
+      await db.readingProgress.delete(id);
     });
   }
 
@@ -139,7 +140,7 @@ export class TabsRepository {
       chapterOrder: p.chapterOrder ?? chapter?.order ?? -1
     }));
 
-    return db.transaction('rw', [db.tabs, db.pages, db.bookmarks, db.chapters, db.importDrafts], transaction => {
+    return db.transaction('rw', [db.tabs, db.pages, db.bookmarks, db.chapters, db.importDrafts, db.readingProgress], transaction => {
       const tabTable = transaction.table<Tab, number>(db.tabs.name);
       const chapterTable = transaction.table<Chapter, number>(db.chapters.name);
       const tabToSave = {
@@ -189,6 +190,7 @@ export class TabsRepository {
   ): Promise<void> {
     const pageTable: typeof db.pages = transaction.table(db.pages.name);
     const bookmarkTable: typeof db.bookmarks = transaction.table(db.bookmarks.name);
+    const progressTable: typeof db.readingProgress = transaction.table(db.readingProgress.name);
     const inTab = pageTable.where('tabId').equals(tabId);
     let oldIds: Promise<number[]>;
     if (deleteOldPages) {
@@ -204,6 +206,10 @@ export class TabsRepository {
       const toDelete = deleteOldPages ? ids : ids.filter(id => !retainedIds.has(id));
       if (!toDelete.length) return;
       return bookmarkTable.where('pageId').anyOf(toDelete).delete()
+        .then(() => progressTable.get(tabId))
+        .then(progress => progress && toDelete.includes(progress.pageId)
+          ? progressTable.delete(tabId)
+          : undefined)
         .then(() => pageTable.bulkDelete(toDelete));
     });
   }

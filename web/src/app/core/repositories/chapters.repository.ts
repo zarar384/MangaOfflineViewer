@@ -82,10 +82,15 @@ export class ChaptersRepository {
   constructor() { }
 
   async delete(id: number): Promise<void> {
-    await db.transaction('rw', db.pages, db.bookmarks, db.chapters, async () => {
+    await db.transaction('rw', db.pages, db.bookmarks, db.chapters, db.readingProgress, async () => {
+      const chapter = await db.chapters.get(id);
       await db.pages.where('chapterId').equals(id).delete();
       await db.bookmarks.where('chapterId').equals(id).delete();
       await db.chapters.delete(id);
+      if (chapter) {
+        const progress = await db.readingProgress.get(chapter.tabId);
+        if (progress?.chapterId === id) await db.readingProgress.delete(chapter.tabId);
+      }
     });
   }
 
