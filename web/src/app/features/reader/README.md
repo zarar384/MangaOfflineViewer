@@ -36,17 +36,23 @@ rebuildChapterTracking()
 showLoaderNow()
 loadToken++
 navToken++
+scrollToPageImmediately(currentPageId)
+сохранить initialScrollTop
 setupObserver()
 observeAllImages()
 setupScrollPreloadListener()
-tryLoadAdjacentChapters(startIndex, allowPrev=false)
+waitForTarget(currentPageId) -> при необходимости повторить scroll
+если isOpen -> resetIsOpen() + tryLoadAdjacentChapters(currentIndex, { allowPrev: true, allowNext: true })
 ```
 
 Ключевое правило open:
 
 ```txt
-на первом кадре preload только next chapter
-prev preload отключен чтобы не сдвигать viewport
+scroll mode + есть aspect-ratio
+если scrollTop изменился больше чем на 0.5px,
+а позиция target внутри контента совпадает с initialScrollTop (±1px)
+-> пропустить повторный scroll
+-> всё равно проверить prev/next
 ```
 
 ## 3] Merge flow
@@ -69,11 +75,7 @@ Prepend detection:
 firstNewId идет раньше firstVisibleId в global index
 ```
 
-Поведение в page mode после prepend:
-
-```txt
-scrollToPageImmediately(anchorId)
-```
+В page mode после prepend удерживать позицию через `preserveScroll()`.
 
 После снятия `isPrepending`:
 
@@ -155,6 +157,12 @@ bookmark обновляется только когда нет активной 
 ```
 
 ## 6] Image loading pipeline
+
+```txt
+scroll mode + page.width > 0 и page.height > 0
+-> задать для img aspect-ratio = page.width / page.height
+-> зарезервировать место под картинку до назначения src
+```
 
 Пайплайн вызывается из observer и из `loadVisibleRange()`.
 
@@ -260,6 +268,16 @@ near end -> getNextChapter + mergePages(next)
 near start -> getPrevChapter + mergePages(prev)
 ```
 
+В коротких главах все img могут уже быть в rootMargin и новых intersecting entries не будет.
+
+```txt
+scroll mode -> updateReadingPosition() -> updateActiveChapter(anchorId)
+если chapterId изменился и есть index в P:
+активная глава первая в P -> allowPrev
+активная глава последняя в P -> allowNext
+allowPrev || allowNext -> tryLoadAdjacentChapters(index, { allowPrev, allowNext })
+```
+
 Защиты:
 
 ```txt
@@ -315,6 +333,14 @@ hideLoader()
 isNavigating = false
 ```
 
+В `scrollToPage()` для scroll mode считать позицию от верха readerContainer, чтобы не учитывать высоту HUD.
+
+```txt
+contentTop = targetRect.top - containerRect.top + container.scrollTop
+scrollTop = max(0, contentTop + targetRect.height * progress)
+progress = 0 при переходе на начало страницы
+```
+
 Target preload range:
 
 ```txt
@@ -349,14 +375,26 @@ timeout = 10s
 capture anchor position
 callback() mutates DOM/window
 next animation frame
+если mode изменился -> пропустить компенсацию
 re-query anchor
 apply shift compensation to scrollTop/scrollLeft
 ```
 
+В scroll mode с aspect-ratio у якоря:
+
+```txt
+на время компенсации задать overflow-anchor = none, потом вернуть старое значение
+shift = новый contentTop якоря - старый contentTop (см. 12])
+|shift| > 0.5px -> scrollTop += shift
+прокрутка на 80px без изменения contentTop -> shift = 0
+```
+
+В остальных случаях вычислить shift по изменению rect.top или rect.left.
+
 Bypass conditions:
 
 ```txt
-mode = page
+missing container
 isNavigating
 isRestoringScroll
 missing anchor
@@ -382,6 +420,30 @@ Gap change effect:
 resolve anchor
 preserveScroll(anchor)
 updateVisiblePages(anchorIndex)
+```
+
+Поворот экрана в scroll mode:
+
+```txt
+updateReadingPosition() -> resizeAnchor = { pageId, progress, loadToken, navToken }
+взять первую видимую img сверху, даже если bestOverlap у следующей страницы
+progress = clamp((bounds.start - rect.top) / rect.height, 0, 1)
+
+есть aspect-ratio или img загружена с naturalWidth и naturalHeight > 0
+-> сохранить якорь
+если размеры еще неизвестны -> resizeAnchor = null, следующую img не брать
+если ширина уже изменилась -> не менять старый якорь до обработки resize
+```
+
+```txt
+ResizeObserver на readerContainer -> изменилась только высота -> return
+при смене ширины проверить флаги, focusPageId, оба токена и наличие img с размерами
+scrollController.scrollToPage(..., 'scroll', anchor.progress)
+updateReadingPosition()
+loadVisibleRange()
+
+было 200px из 800px -> progress = 0.25
+после поворота высота 1600px -> 400px от начала той же img
 ```
 
 ## 16] Input behavior

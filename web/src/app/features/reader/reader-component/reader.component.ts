@@ -42,10 +42,12 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
   private isPrepending = false;
   private isRestoringScroll = false;
 
+  /** Blocks bookmark updates while reader geometry is being restored. */
   private get freezeBookmarkUpdates(): boolean {
     return this.isPrepending || this.isNavigating || this.isRestoringScroll;
   }
 
+  /** Uses the virtualization engine's single page-index source of truth. */
   private get pageIndexMap(): Map<number, number> {
     return this.virtualization.pageIndexMap;
   }
@@ -90,6 +92,7 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
   private scrollPreloadListener: (() => void) | null = null;
   private scrollPreloadThrottled = false;
 
+  // Keep resize state local and tied to the page/navigation generation it came from.
   private lastReaderWidth = 0;
   private resizeAnchor: {
     pageId: number;
@@ -98,6 +101,7 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
     navToken: number;
   } | null = null;
 
+  /** Wires reader state effects that drive open, merge, navigation and mode changes. */
   constructor(
     private loading: LoadingService,
     public reader: ReaderService,
@@ -277,6 +281,8 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
           this.waitForTarget(currentPageId).then(target => {
             if (this.destroyed) return;
 
+            // Keep scrolling the user started between these frames; retry only
+            // when the target has kept the same position inside the content.
             const userScrolled =
               mode === 'scroll' &&
               this.reader.mode() === 'scroll' &&
@@ -419,7 +425,7 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
     });
   }
 
-
+  /** Initializes browser observers and keyboard/touch input after the reader DOM exists. */
   ngAfterViewInit(): void {
     this.setupObserver();
 
@@ -428,6 +434,7 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
       this.lastReaderWidth = container.clientWidth;
       const resizeObserver = new ResizeObserver(() => {
         const width = container.clientWidth;
+        // Height-only changes must not restore a stale vertical position.
         if (width === this.lastReaderWidth) return;
         this.lastReaderWidth = width;
 
@@ -511,6 +518,7 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
 
   private destroyed = false;
 
+  /** Releases reader-owned observers, listeners and cached resources. */
   ngOnDestroy(): void {
     this.destroyed = true;
     this.observer?.disconnect();
@@ -535,12 +543,14 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
     return this.scrollController.isInViewport(img, this.readerContainer?.nativeElement ?? null);
   }
 
+  /** Shows the global loader immediately for an explicit navigation or reader open. */
   private showLoaderNow(): void {
     this.cancelLoaderDebounce();
     this.loading.show();
     this.isLoaderVisible = true;
   }
 
+  /** Delays the loader so short visible image loads do not flash it. */
   private scheduleLoader(): void {
     if (this.isLoaderVisible || this.loaderDebounceTimer) return;
 
@@ -553,6 +563,7 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
     }, this.LOADER_DELAY_MS);
   }
 
+  /** Cancels any pending delay and hides the loader owned by this reader. */
   private hideLoader(): void {
     this.cancelLoaderDebounce();
     if (this.isLoaderVisible) {
@@ -561,6 +572,7 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
     }
   }
 
+  /** Clears the pending loader delay without changing visible loader state. */
   private cancelLoaderDebounce(): void {
     if (this.loaderDebounceTimer) {
       clearTimeout(this.loaderDebounceTimer);
@@ -568,6 +580,7 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
     }
   }
 
+  /** Recreates the intersection observer for the active reading mode. */
   private setupObserver() {
     this.observer?.disconnect();
     this.observedPageIds.clear();
@@ -673,6 +686,7 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
     });
   }
 
+  /** Observes the complete current virtual window after an open or mode change. */
   private observeAllImages() {
     this.observedPageIds.clear();
 
@@ -683,6 +697,7 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
     });
   }
 
+  /** Observes newly rendered pages while removing stale tracking entries. */
   private observeNewImages() {
     this.imgRefs.forEach(ref => {
       const id = Number(ref.nativeElement.dataset['pageId']);
@@ -714,6 +729,7 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
       this.reader.mode() === 'scroll' &&
       container != null &&
       container.clientWidth > 0 &&
+      // A width change belongs to ResizeObserver until it records the new baseline.
       container.clientWidth === this.lastReaderWidth;
 
     let anchorId: number | null = null;
@@ -736,6 +752,8 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
         rect.bottom > bounds.start + 1 &&
         rect.top < bounds.end
       ) {
+        // The first visible image defines the anchor. If its size is not reliable
+        // yet, using a later image would move the saved position past this page.
         resizeCandidateSeen = true;
         const hasReliableSize =
           !!img.style.aspectRatio ||
@@ -765,6 +783,7 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
     if (canUpdateResizeAnchor) {
       if (resizePageId !== null && resizeProgress !== null) {
         const current = this.resizeAnchor;
+        // Subpixel layout rounding should not slowly change the saved progress.
         if (
           current?.pageId === resizePageId &&
           current.loadToken === this.loadToken &&
@@ -821,6 +840,7 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
     }
   }
 
+  /** Installs the throttled scroll listener that complements the observer. */
   private setupScrollPreloadListener() {
     this.teardownScrollPreloadListener();
 
@@ -842,6 +862,7 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
     container.addEventListener('scroll', this.scrollPreloadListener, { passive: true });
   }
 
+  /** Removes the active scroll preload listener before replacement or teardown. */
   private teardownScrollPreloadListener() {
     if (!this.scrollPreloadListener) return;
 
@@ -888,6 +909,7 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
     });
   }
 
+  /** Rebuilds chapter boundaries from the fresh full page buffer. */
   private rebuildChapterTracking(pages: PageMeta[]): void {
     this.loadedChapterIds.clear();
     this.chapterPageRanges.clear();
@@ -910,6 +932,7 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
     }
   }
 
+  /** Extends chapter boundaries after pages are prepended or appended. */
   private mergeChapterTracking(pages: PageMeta[]): void {
     for (const page of pages) {
       const chapterId = page.chapterId;
@@ -938,6 +961,7 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
     }
   }
 
+  /** Resolves the chapter that owns the current page index. */
   private updateActiveChapter(currentPageId: number): void {
     const pageIndex = this.pageIndexMap.get(currentPageId);
     if (pageIndex === undefined) return;
@@ -1039,10 +1063,12 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
     }
   }
 
+  /** Loads a resolved URL into an image through the shared image pipeline. */
   private async loadImage(img: HTMLImageElement, url: string): Promise<void> {
     return this.imagePipeline.loadIntoElement(img, url);
   }
 
+  /** Fetches a lazy page payload before URL creation. */
   private async ensurePageLoaded(page: Page): Promise<void> {
     await this.imagePipeline.ensurePayload(page);
   }
@@ -1123,6 +1149,7 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
     }
   }
 
+  /** Converts touch gestures into reader navigation actions. */
   private handleGesture(event: GestureEvent): void {
     switch (event.type) {
       case 'swipe-next':
@@ -1137,6 +1164,7 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
     }
   }
 
+  /** Navigates one page or spread while respecting cover-aware dual layout. */
   private goToAdjacentPage(step: 1 | -1): void {
     const currentId = this.reader.currentPageBookmark() ?? this.reader.currentPageId();
     if (currentId == null) return;
@@ -1177,6 +1205,7 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
  * reading position. Eviction is always anchored to the reading position,
  * not the most recently loaded page.
  */
+  /** Releases payloads outside the active reading radius without disturbing anchors. */
   private cleanupFarImages(): void {
     if (this.isRestoringScroll) return;
 
@@ -1186,6 +1215,7 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
     this.imagePipeline.evictFarPages(currentId, this.pages, this.pageIndexMap, this.CLEANUP_RADIUS);
   }
 
+  /** Resolves, renders and scrolls to a requested page with stale-call guards. */
   private async handleNavigation(pageId: number): Promise<void> {
     const navToken = ++this.navToken;
 
@@ -1300,6 +1330,7 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
   }
 
   // Loads the target chapter into buffer when needed and returns page index.
+  /** Loads the page chapter when needed and returns its current buffer index. */
   private async resolvePageIndexForNavigation(pageId: number): Promise<number | undefined> {
     const directIndex = this.pageIndexMap.get(pageId);
     if (directIndex !== undefined) return directIndex;
@@ -1363,6 +1394,7 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
     });
   }
 
+  /** Recenters the virtual window and releases evicted image URLs. */
   private updateVisiblePages(centerIndex: number): void {
     untracked(() => {
       const beforeFirst = this.visiblePages[0]?.id;
@@ -1505,6 +1537,7 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
     });
   }
 
+  /** Applies current-mode scroll geometry to an already rendered page. */
   private scrollToPageImmediately(pageId: number): void {
     const container = this.readerContainer?.nativeElement;
     if (!container) return;
@@ -1522,6 +1555,7 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
 
   }
 
+  /** Finds the rendered page nearest to the current viewport center. */
   private getViewportAnchorPageId(): number | null {
     const container = this.readerContainer?.nativeElement;
     if (!container || !this.imgRefs?.length) return null;
@@ -1554,11 +1588,13 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
     return bestId;
   }
 
+  /** Returns whether the active mode uses the horizontal scroll axis. */
   private isHorizontalLikeMode(): boolean {
     const mode = this.reader.mode();
     return mode === 'horizontal' || mode === 'dual';
   }
 
+  /** Returns viewport edges on the active reading axis. */
   private getViewportBounds(container: HTMLElement | null): { start: number; end: number; center: number } {
     const rect = container?.getBoundingClientRect();
 
@@ -1573,6 +1609,7 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
     return { start, end, center: start + ((end - start) / 2) };
   }
 
+  /** Waits briefly for the first virtual-window images to reach the DOM. */
   private async waitForImages(): Promise<void> {
     let tries = 0;
     while (this.imgRefs && this.imgRefs.length === 0 && tries < 10) {
@@ -1581,6 +1618,7 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
     }
   }
 
+  /** Waits for one requested page element to appear in the rendered window. */
   private async waitForTarget(pageId: number): Promise<HTMLElement | undefined> {
     let attempts = 0;
 
@@ -1637,22 +1675,27 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
     });
   }
 
+  /** Exposes the full page buffer to template and component helpers. */
   get pages(): PageMeta[] {
     return this.reader.pages();
   }
 
+  /** Exposes the active reading mode to the template. */
   get readerMode() {
     return this.reader.mode();
   }
 
+  /** Exposes the active page gap to the template. */
   get readerGap() {
     return this.reader.gap();
   }
 
+  /** Exposes the persisted first-page dual-cover preference. */
   get dualPageCover(): boolean {
     return this.settingsStore.dualPageCover();
   }
 
+  /** Reports whether reader diagnostics are enabled. */
   get isDebugMode(): boolean {
     return this.reader.debug();
   }
