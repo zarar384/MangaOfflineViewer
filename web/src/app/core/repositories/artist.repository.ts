@@ -15,10 +15,6 @@ export class ArtistsRepository {
     return id as number;
   }
 
-  async get(id: number): Promise<Artist | undefined> {
-    return db.artists.get(id);
-  }
-
   async getByIds(ids: readonly number[]): Promise<Artist[]> {
     return (await db.artists.bulkGet([...ids]))
       .filter((artist): artist is Artist => artist !== undefined);
@@ -43,37 +39,17 @@ export class ArtistsRepository {
       .first();
   }
 
-   // create new artists or return existing ids
-async getOrCreateBatch(names: string[]): Promise<number[]> {
+  // create new artists or return existing ids
+  async getOrCreateBatch(names: string[]): Promise<number[]> {
+    const ids: number[] = [];
 
-  const ids: number[] = [];
-
-  for (const raw of names) {
-
-    const normalized = raw.trim().toLowerCase();
-
-    if (!normalized) continue;
-
-    const existing = await this.findByNormalized(normalized);
-
-    if (existing?.id) {
-      ids.push(existing.id);
-      continue;
+    for (const raw of names) {
+      if (!raw.trim()) continue;
+      ids.push(await this.getOrCreate(raw));
     }
 
-    const artist: Artist = {
-      name: raw.trim(),
-      normalized,
-      createdAt: Date.now()
-    };
-
-    const id = await this.add(artist);
-
-    ids.push(id);
+    return ids;
   }
-
-  return ids;
-}
 
   // create new artist or return existing one
   async getOrCreate(name: string): Promise<number> {

@@ -28,7 +28,6 @@ export class GestureEngineService implements OnDestroy {
 
   private startX = 0;
   private startY = 0;
-  private lastTapTime = 0;
   private velPoints: VelocityPoint[] = [];
   private touch0: Touch | null = null;
 

@@ -16,19 +16,7 @@ export class ImagePipelineService implements OnDestroy {
   // pageId to object url cache
   private readonly pageUrls = new Map<number, string>();
 
-  // page ids currently loading
-  private readonly loadingSet = new Set<number>();
-
-  isLoading(pageId: number): boolean { return this.loadingSet.has(pageId); }
   hasUrl(pageId: number): boolean    { return this.pageUrls.has(pageId); }
-  markLoading(pageId: number): void  { this.loadingSet.add(pageId); }
-  markDone(pageId: number): void     { this.loadingSet.delete(pageId); }
-
-  /**
-   * Clears stale loading flags after mode switch or reopen.
-   * This prevents pages from getting stuck in loading state.
-   */
-  clearAllLoadingMarks(): void { this.loadingSet.clear(); }
 
   /** Ensures page has full payload with src. */
   async ensurePayload(page: Page): Promise<void> {
@@ -75,13 +63,6 @@ export class ImagePipelineService implements OnDestroy {
     });
   }
 
-  /** Full convenience pipeline for one page. */
-  async loadPage(page: Page, img: HTMLImageElement): Promise<void> {
-    await this.ensurePayload(page);
-    const url = await this.getUrl(page);
-    if (url) await this.loadIntoElement(img, url);
-  }
-
   /**
  * Releases the cached URL for a page.
  * Always use this method to keep the local cache in sync with ObjectUrlService.
@@ -90,7 +71,6 @@ export class ImagePipelineService implements OnDestroy {
   releaseUrl(pageId: number): void {
     this.urlService.revokeUrl(`page:${pageId}`);
     this.pageUrls.delete(pageId);
-    this.loadingSet.delete(pageId);
   }
 
   /**
@@ -129,7 +109,6 @@ export class ImagePipelineService implements OnDestroy {
       this.urlService.revokeUrl(`page:${id}`);
     }
     this.pageUrls.clear();
-    this.loadingSet.clear();
   }
 
   ngOnDestroy(): void {

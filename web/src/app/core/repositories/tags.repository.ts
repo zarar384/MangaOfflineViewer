@@ -15,10 +15,6 @@ export class TagsRepository {
     return id as number;
   }
 
-  async get(id: number): Promise<Tag | undefined> {
-    return db.tags.get(id);
-  }
-
   async getByIds(ids: readonly number[]): Promise<Tag[]> {
     return (await db.tags.bulkGet([...ids]))
       .filter((tag): tag is Tag => tag !== undefined);
@@ -44,36 +40,16 @@ export class TagsRepository {
   }
 
   // create new tags or return existing ids
-async getOrCreateBatch(names: string[]): Promise<number[]> {
+  async getOrCreateBatch(names: string[]): Promise<number[]> {
+    const ids: number[] = [];
 
-  const ids: number[] = [];
-
-  for (const raw of names) {
-
-    const normalized = raw.trim().toLowerCase();
-
-    if (!normalized) continue;
-
-    const existing = await this.findByNormalized(normalized);
-
-    if (existing?.id) {
-      ids.push(existing.id);
-      continue;
+    for (const raw of names) {
+      if (!raw.trim()) continue;
+      ids.push(await this.getOrCreate(raw));
     }
 
-    const tag: Tag = {
-      name: raw.trim(),
-      normalized,
-      createdAt: Date.now()
-    };
-
-    const id = await this.add(tag);
-
-    ids.push(id);
+    return ids;
   }
-
-  return ids;
-}
 
   // create new tag or return existing one
   async getOrCreate(name: string): Promise<number> {

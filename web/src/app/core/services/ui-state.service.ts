@@ -99,10 +99,7 @@ export class UiStateService {
   }
 
   toggleSidebar() {
-    const value = !this.sidebarVisibleSignal();
-
-    this.sidebarVisibleSignal.set(value);
-    this.saveState({ sidebarVisible: value });
+    this.setSidebarVisible(!this.sidebarVisibleSignal());
   }
 
   // SETTINGS WINDOW

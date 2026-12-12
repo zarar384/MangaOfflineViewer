@@ -1,4 +1,4 @@
-import { Component, computed, signal } from '@angular/core';
+import { Component } from '@angular/core';
 import { StorageWidgetComponent } from './components/storage-widget/storage-widget.component';
 import { APP_VERSION } from 'src/app/core/generated/app-version';
 import { TranslocoPipe } from '@jsverse/transloco';

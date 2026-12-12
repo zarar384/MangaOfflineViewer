@@ -1,7 +1,6 @@
 import { ViewMod } from '../enums/viewmod.enum';
 import {
   MangaStructureChapterMetadata,
-  MangaStructureMetadata,
   MangaStructureMetadataParseResult,
   MangaStructurePageMetadata,
   MANGA_STRUCTURE_METADATA_MARKER,

@@ -46,6 +46,36 @@ export const CHAPTERS_SEED: Chapter[] = [
   }
 ];
 
+export function reconcileChapterOrder(
+  current: readonly Chapter[],
+  requested: readonly Chapter[]
+): Chapter[] {
+  const byId = new Map(
+    current
+      .filter((chapter): chapter is Chapter & { id: number } => chapter.id != null)
+      .map(chapter => [chapter.id, chapter])
+  );
+  const ordered: Chapter[] = [];
+  const addedIds = new Set<number>();
+
+  for (const chapter of requested) {
+    if (chapter.id == null || addedIds.has(chapter.id)) continue;
+    const fresh = byId.get(chapter.id);
+    if (!fresh) continue;
+
+    ordered.push({ ...fresh });
+    addedIds.add(chapter.id);
+  }
+
+  for (const chapter of current) {
+    if (chapter.id == null || addedIds.has(chapter.id)) continue;
+    ordered.push({ ...chapter });
+    addedIds.add(chapter.id);
+  }
+
+  return ordered;
+}
+
 @Injectable({ providedIn: 'root' })
 export class ChaptersRepository {
 
@@ -129,18 +159,7 @@ export class ChaptersRepository {
     await db.transaction('rw', db.chapters, db.pages, async () => {
       // keep only existing chapters in the requested order, then append new ones
       const existing = await db.chapters.where('tabId').equals(tabId).sortBy('order');
-      const byId = new Map(existing.map(chapter => [chapter.id, chapter]));
-      const ordered: Chapter[] = [];
-      for (const chapter of reordered) {
-        const fresh = byId.get(chapter.id);
-        if (fresh) {
-          ordered.push(fresh);
-          byId.delete(chapter.id);
-        }
-      }
-      for (const chapter of existing) {
-        if (byId.has(chapter.id)) ordered.push(chapter);
-      }
+      const ordered = reconcileChapterOrder(existing, reordered);
 
       for (const [index, chapter] of ordered.entries()) {
         const newOrder = index + 1;

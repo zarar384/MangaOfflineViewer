@@ -30,16 +30,6 @@ export class VirtualizationEngineService {
     });
   }
 
-  /** Rebuild after merge to keep indices correct after prepend. */
-  extendIndex(pages: PageMeta[]): void {
-    pages.forEach((p, i) => {
-      if (p.id != null && !this.pageIndexMap.has(p.id)) {
-        // No-op branch kept for clarity.
-      }
-    });
-    this.rebuildIndex(pages);
-  }
-
   /** Recomputes visible slice around center index. */
   updateWindow(
     pages: PageMeta[],
@@ -97,9 +87,4 @@ export class VirtualizationEngineService {
     this.visiblePages.set(newSlice);
   }
 
-  /** Clears window and index. */
-  reset(): void {
-    this.visiblePages.set([]);
-    this.pageIndexMap.clear();
-  }
 }

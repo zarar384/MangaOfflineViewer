@@ -17,7 +17,7 @@ import { MolvMetaInputComponent } from 'src/app/shared/components/molv-meta-inpu
 import { ChaptersListService } from '../../core/services/chapters-list.service';
 import { BookmarksService } from 'src/app/core/services/bookmarks.service';
 import { MolvModule } from 'src/app/shared/components/molv-module.component';
-import { FileFormat } from 'src/app/shared/enums/file-format';
+import { FILE_FORMAT_OPTIONS, FileFormat } from 'src/app/shared/enums/file-format';
 import { UiStateService } from 'src/app/core/services/ui-state.service';
 import { LoadingService } from 'src/app/core/services/loading.service';
 import { ExportService } from 'src/app/core/services/export.service';
@@ -68,6 +68,7 @@ export class MangaPageComponent implements OnChanges, OnDestroy {
   artistSuggestions = signal<Artist[]>([]);
   tagSuggestions = signal<Tag[]>([]);
 
+  readonly fileFormatOptions = FILE_FORMAT_OPTIONS;
 
   constructor(
     private tabsService: TabsService,
@@ -114,28 +115,7 @@ export class MangaPageComponent implements OnChanges, OnDestroy {
     if (draft && this.isDraftForManga(draft.tab, id)) {
 
       this.tab.set(draft.tab);
-
-      // load artists
-      const artists = await Promise.all(
-        (draft.tab.artistIds ?? []).map(id =>
-          this.artistsRepo.get(id)
-        )
-      );
-
-      // load tags
-      const tags = await Promise.all(
-        (draft.tab.tagIds ?? []).map(id =>
-          this.tagsRepo.get(id)
-        )
-      );
-
-      this.artists.set(
-        artists.filter(Boolean) as Artist[]
-      );
-
-      this.tags.set(
-        tags.filter(Boolean) as Tag[]
-      );
+      await this.loadTabMetadata(draft.tab);
 
       this.isEditMode.set(true);
 
@@ -149,27 +129,7 @@ export class MangaPageComponent implements OnChanges, OnDestroy {
 
     if (!tab) return;
 
-    // load artists
-    const artists = await Promise.all(
-      (tab.artistIds ?? []).map(id =>
-        this.artistsRepo.get(id)
-      )
-    );
-
-    // load tags
-    const tags = await Promise.all(
-      (tab.tagIds ?? []).map(id =>
-        this.tagsRepo.get(id)
-      )
-    );
-
-    this.artists.set(
-      artists.filter(Boolean) as Artist[]
-    );
-
-    this.tags.set(
-      tags.filter(Boolean) as Tag[]
-    );
+    await this.loadTabMetadata(tab);
 
     this.tab.set(tab);
     await this.bookmarksService.loadBookmarksForManga(tab.id!);
@@ -180,6 +140,14 @@ export class MangaPageComponent implements OnChanges, OnDestroy {
   // currently open (an unsaved tab and no active manga both count as "new").
   private isDraftForManga(draftTab: Tab, id: number | null): boolean {
     return (draftTab.id ?? null) === (id ?? null);
+  }
+
+  private async loadTabMetadata(tab: Tab): Promise<void> {
+    const artists = await this.artistsRepo.getByIds(tab.artistIds ?? []);
+    const tags = await this.tagsRepo.getByIds(tab.tagIds ?? []);
+
+    this.artists.set(artists);
+    this.tags.set(tags);
   }
 
   // Warn user about unsaved changes
@@ -221,28 +189,7 @@ export class MangaPageComponent implements OnChanges, OnDestroy {
     const current = this.tab();
 
     if (current) {
-
-      // reload artists
-      const artists = await Promise.all(
-        (current.artistIds ?? []).map(id =>
-          this.artistsRepo.get(id)
-        )
-      );
-
-      // reload tags
-      const tags = await Promise.all(
-        (current.tagIds ?? []).map(id =>
-          this.tagsRepo.get(id)
-        )
-      );
-
-      this.artists.set(
-        artists.filter(Boolean) as Artist[]
-      );
-
-      this.tags.set(
-        tags.filter(Boolean) as Tag[]
-      );
+      await this.loadTabMetadata(current);
     }
 
     this.isEditMode.set(false);
@@ -547,13 +494,6 @@ export class MangaPageComponent implements OnChanges, OnDestroy {
     this.downloadMod = value;
     this.uiState.saveState({ downloadMod: this.downloadMod });
     this.downloadModChange.emit(value);
-  }
-
-  getFileFormatOptions(): { value: FileFormat; label: string }[] {
-    return Object.values(FileFormat).map(format => ({
-      value: format,
-      label: format.toUpperCase()
-    }));
   }
 
   isExporting = false;

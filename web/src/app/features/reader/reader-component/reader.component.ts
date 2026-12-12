@@ -46,8 +46,9 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
     return this.isPrepending || this.isNavigating || this.isRestoringScroll;
   }
 
-  // Maps page id to global index in full buffer.
-  private pageIndexMap = new Map<number, number>();
+  private get pageIndexMap(): Map<number, number> {
+    return this.virtualization.pageIndexMap;
+  }
 
   // Fired when index map is rebuilt after page merge.
   private pageIndexMapUpdated$ = new Subject<void>();
@@ -122,8 +123,6 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
         last: pages.at(-1)?.id,
       });
 
-      this.pageIndexMap.clear();
-      pages.forEach((p, i) => this.pageIndexMap.set(p.id!, i));
       this.virtualization.rebuildIndex(pages);
 
       // Needed by waitForPageIndexUpdate during async navigation.
@@ -1338,15 +1337,6 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
     return bestId;
   }
 
-  private getContainerRelativeTop(target: HTMLElement, container: HTMLElement): number {
-    const targetRect = target.getBoundingClientRect();
-    const containerRect = container.getBoundingClientRect();
-    if (this.isHorizontalLikeMode()) {
-      return targetRect.left - containerRect.left + container.scrollLeft;
-    }
-    return targetRect.top - containerRect.top + container.scrollTop;
-  }
-
   private isHorizontalLikeMode(): boolean {
     const mode = this.reader.mode();
     return mode === 'horizontal' || mode === 'dual';
@@ -1365,28 +1355,6 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
     const end = rect?.bottom ?? window.innerHeight;
     return { start, end, center: start + ((end - start) / 2) };
   }
-
-  private getElementAxisBounds(el: HTMLElement): { start: number; end: number; center: number } {
-    const rect = el.getBoundingClientRect();
-
-    if (this.isHorizontalLikeMode()) {
-      return { start: rect.left, end: rect.right, center: rect.left + rect.width / 2 };
-    }
-
-    return { start: rect.top, end: rect.bottom, center: rect.top + rect.height / 2 };
-  }
-
-  private getContainerAxisOffset(target: HTMLElement, container: HTMLElement): number {
-    const targetRect = target.getBoundingClientRect();
-    const containerRect = container.getBoundingClientRect();
-
-    if (this.isHorizontalLikeMode()) {
-      return targetRect.left - containerRect.left + container.scrollLeft;
-    }
-
-    return targetRect.top - containerRect.top + container.scrollTop;
-  }
-
 
   private async waitForImages(): Promise<void> {
     let tries = 0;

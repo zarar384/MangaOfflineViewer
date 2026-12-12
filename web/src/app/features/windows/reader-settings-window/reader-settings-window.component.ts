@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { Component, effect, EventEmitter, inject, Input, OnChanges, Output, SimpleChanges } from '@angular/core';
-import { FileFormat } from 'src/app/shared/enums/file-format';
+import { FILE_FORMAT_OPTIONS, FileFormat } from 'src/app/shared/enums/file-format';
 import { Bookmark } from '../../../core/models/bookmark';
 import { BookmarksRepository } from '../../../core/repositories/bookmark.repository';
 import { UiStateService } from '../../../core/services/ui-state.service';
@@ -16,7 +16,7 @@ import { LanguageService } from 'src/app/core/services/language.service';
 import { PagesRepository } from 'src/app/core/repositories/pages.repository';
 import { TabsService } from 'src/app/core/services/tabs.service';
 import { SettingsStoreService } from '../../reader/engine/settings-store.service';
-import { ReadingMode, FitMode } from '../../reader/engine/interfaces/reader-settings.interface';
+import { ReadingMode } from '../../reader/engine/interfaces/reader-settings.interface';
 
 export interface ReaderPage {
   id: number;
@@ -55,6 +55,7 @@ export class ReaderSettingsWindowComponent implements OnChanges {
   originalTitle: string = '';
 
   readonly settingsStore = inject(SettingsStoreService);
+  readonly fileFormatOptions = FILE_FORMAT_OPTIONS;
 
   constructor(
     private uiState: UiStateService,
@@ -71,7 +72,7 @@ export class ReaderSettingsWindowComponent implements OnChanges {
     this.isDebug = this.uiState.getValue<boolean>('readerDebug') || false;
 
     effect(() => {
-      const isOpen = this.reader.isOpen();
+      this.reader.isOpen();
       Promise.resolve().then(() => {
         this.loadBookmarks();
         this.loadPages();
@@ -113,11 +114,6 @@ export class ReaderSettingsWindowComponent implements OnChanges {
     this.reader.setSettings({ mode });
     this.modeChange.emit(mode);
   }
-
-  // Fit mode 
-
-  get fitMode(): FitMode { return this.settingsStore.fitMode(); }
-  set fitMode(value: FitMode) { this.settingsStore.setFitMode(value); }
 
   // Debug mode
   get isDebug(): boolean { return this.settingsStore.debug(); }
@@ -366,10 +362,4 @@ export class ReaderSettingsWindowComponent implements OnChanges {
     }
   }
   
-  getFileFormatOptions(): { value: FileFormat; label: string }[] {
-    return Object.values(FileFormat).map(format => ({
-      value: format,
-      label: format.toUpperCase()
-    }));
-  }
 }

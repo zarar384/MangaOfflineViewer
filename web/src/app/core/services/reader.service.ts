@@ -1,6 +1,5 @@
 import { Injectable, signal, computed } from '@angular/core';
 import { PageMeta } from 'src/app/shared/models/page-meta.model';
-import { isIOS } from 'src/app/shared/utils/constants';
 import { ReadingMode } from '../../features/reader/engine/interfaces/reader-settings.interface';
 
 /**
@@ -120,11 +119,6 @@ export class ReaderService {
   /** Marks open flag as consumed by UI flow. */
   resetIsOpen() {
     this._isOpen.set(false);
-  }
-
-  /** Replaces full pages buffer. */
-  setPages(pages: PageMeta[]) {
-    this._pages.set(pages);
   }
 
   /**

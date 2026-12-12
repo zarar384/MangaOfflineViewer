@@ -1,6 +1,6 @@
 import { Injectable, computed, signal } from '@angular/core';
 import { Chapter } from '../models/chapter.model';
-import { ChaptersRepository } from '../repositories/chapters.repository';
+import { ChaptersRepository, reconcileChapterOrder } from '../repositories/chapters.repository';
 import { LanguageService } from './language.service';
 import { LoadingService } from './loading.service';
 
@@ -55,18 +55,7 @@ export class ChaptersListService {
     const pending = this.pendingOrder();
     if (pending) {
       // preserve the draft order using fresh chapters, then append new chapters
-      const byId = new Map(list.map(chapter => [chapter.id, chapter]));
-      const ordered: Chapter[] = [];
-      for (const chapter of pending) {
-        const fresh = byId.get(chapter.id);
-        if (fresh) {
-          ordered.push(fresh);
-          byId.delete(chapter.id);
-        }
-      }
-      for (const chapter of list) {
-        if (byId.has(chapter.id)) ordered.push(chapter);
-      }
+      const ordered = reconcileChapterOrder(list, pending);
       this.pendingOrder.set(ordered.map((chapter, index) => ({ ...chapter, order: index + 1 })));
     }
   }
