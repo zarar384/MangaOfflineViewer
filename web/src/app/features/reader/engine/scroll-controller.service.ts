@@ -27,6 +27,14 @@ export class ScrollControllerService {
       const scrollLeft = Math.max(0, targetRect.left - containerRect.left + container.scrollLeft);
 
       container.scrollLeft = scrollLeft;
+    } else if (mode === 'scroll') {
+      const scrollTop = Math.max(
+        0,
+        targetRect.top - containerRect.top
+          + container.scrollTop + targetRect.height * progress
+      );
+
+      container.scrollTop = scrollTop;
     } else {
       const newTop = target.offsetTop + target.offsetHeight * progress;
       container.scrollTop = newTop;

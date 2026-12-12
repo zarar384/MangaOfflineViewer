@@ -16,6 +16,7 @@
         class="reader-img"
         [attr.width]="page.width || null"
         [attr.height]="page.height || null"
+        [style.aspect-ratio]="readerMode === 'scroll' && page.width && page.height && page.width > 0 && page.height > 0 ? page.width + ' / ' + page.height : null"
         [attr.data-page-id]="page.id"
         [alt]="'page ' + page.id"
       />

@@ -244,6 +244,9 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
           this.scrollToPageImmediately(currentPageId);
         }
 
+        const initialContainer = this.readerContainer?.nativeElement;
+        const initialScrollTop = initialContainer?.scrollTop ?? 0;
+
         this.setupObserver();
         this.observeAllImages();
         this.setupScrollPreloadListener();
@@ -251,10 +254,26 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
         if (currentPageId != null) {
           // On the first open, the target page may not be rendered yet.
           // Retry once it becomes available.
-          this.waitForTarget(currentPageId).then(() => {
+          this.waitForTarget(currentPageId).then(target => {
             if (this.destroyed) return;
-            
-            this.scrollToPageImmediately(currentPageId);
+
+            const userScrolled =
+              mode === 'scroll' &&
+              this.reader.mode() === 'scroll' &&
+              initialContainer != null &&
+              target != null &&
+              !!target.style.aspectRatio &&
+              Math.abs(initialContainer.scrollTop - initialScrollTop) > 0.5 &&
+              Math.abs(
+                target.getBoundingClientRect().top
+                - initialContainer.getBoundingClientRect().top
+                + initialContainer.scrollTop
+                - initialScrollTop
+              ) <= 1;
+
+            if (!userScrolled) {
+              this.scrollToPageImmediately(currentPageId);
+            }
 
             // Preload adjacent chapters after the initial navigation so the user
             // can immediately continue to the next/previous chapter.
@@ -648,7 +667,24 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
       this.reader.setCurrentPageBookmark(anchorId);
     }
 
+    const previousChapterId = this.reader.chapterId();
     this.updateActiveChapter(anchorId);
+    const chapterId = this.reader.chapterId();
+
+    if (
+      this.reader.mode() === 'scroll' &&
+      chapterId !== null &&
+      chapterId !== previousChapterId
+    ) {
+      const pages = this.reader.pages();
+      const index = this.pageIndexMap.get(anchorId);
+      const allowPrev = chapterId === pages[0]?.chapterId;
+      const allowNext = chapterId === pages.at(-1)?.chapterId;
+
+      if (index !== undefined && (allowPrev || allowNext)) {
+        this.tryLoadAdjacentChapters(index, { allowPrev, allowNext });
+      }
+    }
   }
 
   private setupScrollPreloadListener() {
@@ -1251,40 +1287,87 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
       return;
     }
 
+    const mode = this.reader.mode();
+    const preserveContentPosition = mode === 'scroll' && !!anchorEl.style.aspectRatio;
+    const previousOverflowAnchor = container.style.overflowAnchor;
+    const previousContentPosition = preserveContentPosition
+      ? anchorEl.getBoundingClientRect().top
+        - container.getBoundingClientRect().top
+        + container.scrollTop
+      : null;
     const prevAnchorViewportStart = this.isHorizontalLikeMode()
       ? anchorEl.getBoundingClientRect().left
       : anchorEl.getBoundingClientRect().top;
 
-    this.dbg('preserveScroll:start', { anchorId, prevAnchorViewportStart });
+    this.dbg('preserveScroll:start', {
+      anchorId,
+      prevAnchorViewportStart,
+      previousContentPosition
+    });
 
     this.isRestoringScroll = true;
+    if (preserveContentPosition) {
+      container.style.overflowAnchor = 'none';
+    }
 
-    callback();
+    try {
+      callback();
+    } catch (error) {
+      if (preserveContentPosition) {
+        container.style.overflowAnchor = previousOverflowAnchor;
+      }
+      this.isRestoringScroll = false;
+      throw error;
+    }
 
     // Wait one frame so DOM is updated, then compensate anchor shift.
     requestAnimationFrame(() => {
-      const newAnchorEl = this.imgRefs.find(r =>
-        Number(r.nativeElement.dataset['pageId']) === anchorId
-      )?.nativeElement;
+      try {
+        if (this.reader.mode() !== mode) return;
 
-      if (newAnchorEl) {
-        const newAnchorViewportStart = this.isHorizontalLikeMode()
-          ? newAnchorEl.getBoundingClientRect().left
-          : newAnchorEl.getBoundingClientRect().top;
-        const shift = newAnchorViewportStart - prevAnchorViewportStart;
-        this.dbg('preserveScroll:compensate', { anchorId, newAnchorViewportStart, shift, willApply: Math.abs(shift) > 0.5 });
-        if (Math.abs(shift) > 0.5) {
-          if (this.isHorizontalLikeMode()) {
-            container.scrollLeft += shift;
+        const newAnchorEl = this.imgRefs.find(r =>
+          Number(r.nativeElement.dataset['pageId']) === anchorId
+        )?.nativeElement;
+
+        if (newAnchorEl) {
+          if (preserveContentPosition) {
+            const newContentPosition =
+              newAnchorEl.getBoundingClientRect().top
+              - container.getBoundingClientRect().top
+              + container.scrollTop;
+            const shift = newContentPosition - previousContentPosition!;
+            this.dbg('preserveScroll:compensate', {
+              anchorId,
+              newContentPosition,
+              shift,
+              willApply: Math.abs(shift) > 0.5
+            });
+            if (Math.abs(shift) > 0.5) {
+              container.scrollTop += shift;
+            }
           } else {
-            container.scrollTop += shift;
+            const newAnchorViewportStart = this.isHorizontalLikeMode()
+              ? newAnchorEl.getBoundingClientRect().left
+              : newAnchorEl.getBoundingClientRect().top;
+            const shift = newAnchorViewportStart - prevAnchorViewportStart;
+            this.dbg('preserveScroll:compensate', { anchorId, newAnchorViewportStart, shift, willApply: Math.abs(shift) > 0.5 });
+            if (Math.abs(shift) > 0.5) {
+              if (this.isHorizontalLikeMode()) {
+                container.scrollLeft += shift;
+              } else {
+                container.scrollTop += shift;
+              }
+            }
           }
+        } else {
+          this.dbg('preserveScroll:compensate:no newAnchorEl (anchor page got evicted!)', { anchorId });
         }
-      } else {
-        this.dbg('preserveScroll:compensate:no newAnchorEl (anchor page got evicted!)', { anchorId });
+      } finally {
+        if (preserveContentPosition) {
+          container.style.overflowAnchor = previousOverflowAnchor;
+        }
+        this.isRestoringScroll = false;
       }
-
-      this.isRestoringScroll = false;
     });
   }
 
