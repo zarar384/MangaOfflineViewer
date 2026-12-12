@@ -90,6 +90,14 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
   private scrollPreloadListener: (() => void) | null = null;
   private scrollPreloadThrottled = false;
 
+  private lastReaderWidth = 0;
+  private resizeAnchor: {
+    pageId: number;
+    progress: number;
+    loadToken: number;
+    navToken: number;
+  } | null = null;
+
   constructor(
     private loading: LoadingService,
     public reader: ReaderService,
@@ -242,6 +250,18 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
         // update the virtualization window incorrectly.
         if (currentPageId != null) {
           this.scrollToPageImmediately(currentPageId);
+
+          const target = this.imgRefs.find(ref =>
+            Number(ref.nativeElement.dataset['pageId']) === currentPageId
+          )?.nativeElement;
+          if (this.reader.mode() === 'scroll' && target?.style.aspectRatio) {
+            this.resizeAnchor = {
+              pageId: currentPageId,
+              progress: 0,
+              loadToken: this.loadToken,
+              navToken: this.navToken
+            };
+          }
         }
 
         const initialContainer = this.readerContainer?.nativeElement;
@@ -273,6 +293,18 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
 
             if (!userScrolled) {
               this.scrollToPageImmediately(currentPageId);
+
+              if (
+                this.reader.mode() === 'scroll' &&
+                target?.style.aspectRatio
+              ) {
+                this.resizeAnchor = {
+                  pageId: currentPageId,
+                  progress: 0,
+                  loadToken: this.loadToken,
+                  navToken: this.navToken
+                };
+              }
             }
 
             // Preload adjacent chapters after the initial navigation so the user
@@ -393,6 +425,50 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
 
     const container = this.readerContainer?.nativeElement;
     if (container) {
+      this.lastReaderWidth = container.clientWidth;
+      const resizeObserver = new ResizeObserver(() => {
+        const width = container.clientWidth;
+        if (width === this.lastReaderWidth) return;
+        this.lastReaderWidth = width;
+
+        if (
+          width === 0 ||
+          this.destroyed ||
+          this.reader.mode() !== 'scroll' ||
+          this.freezeBookmarkUpdates ||
+          this.focusPageId !== null
+        ) return;
+
+        const anchor = this.resizeAnchor;
+        if (
+          !anchor ||
+          anchor.loadToken !== this.loadToken ||
+          anchor.navToken !== this.navToken
+        ) return;
+
+        const target = this.imgRefs.find(ref =>
+          Number(ref.nativeElement.dataset['pageId']) === anchor.pageId
+        )?.nativeElement;
+        const hasReliableSize =
+          !!target?.style.aspectRatio ||
+          (!!target?.complete && target.naturalWidth > 0 && target.naturalHeight > 0);
+        if (!target?.isConnected || !hasReliableSize) return;
+
+        this.scrollController.scrollToPage(
+          anchor.pageId,
+          id => this.imgRefs.find(ref =>
+            Number(ref.nativeElement.dataset['pageId']) === id
+          )?.nativeElement,
+          container,
+          'scroll',
+          anchor.progress
+        );
+
+        this.updateReadingPosition();
+        this.loadVisibleRange();
+      });
+      resizeObserver.observe(container);
+
       this.gestureEngine.attach(container, (event) => this.handleGesture(event));
 
       const keyHandler = (e: KeyboardEvent) => {
@@ -422,6 +498,7 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
       this.destroyRef.onDestroy(() => {
         document.removeEventListener('keydown', keyHandler);
         container.removeEventListener('wheel', wheelHandler);
+        resizeObserver.disconnect();
       });
     }
 
@@ -631,10 +708,20 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
   private updateReadingPosition(): void {
     if (this.freezeBookmarkUpdates || this.focusPageId !== null) return;
 
-    const bounds = this.getViewportBounds(this.readerContainer?.nativeElement);
+    const container = this.readerContainer?.nativeElement;
+    const bounds = this.getViewportBounds(container ?? null);
+    const canUpdateResizeAnchor =
+      this.reader.mode() === 'scroll' &&
+      container != null &&
+      container.clientWidth > 0 &&
+      container.clientWidth === this.lastReaderWidth;
 
     let anchorId: number | null = null;
     let bestOverlap = 0;
+    let resizeCandidateSeen = false;
+    let resizePageId: number | null = null;
+    let resizeProgress: number | null = null;
+    let resizeImageHeight = 0;
 
     this.imgRefs.forEach(ref => {
       const img = ref.nativeElement;
@@ -642,6 +729,30 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
       if (!img.isConnected) return;
 
       const rect = img.getBoundingClientRect();
+      if (
+        canUpdateResizeAnchor &&
+        !resizeCandidateSeen &&
+        rect.height > 0 &&
+        rect.bottom > bounds.start + 1 &&
+        rect.top < bounds.end
+      ) {
+        resizeCandidateSeen = true;
+        const hasReliableSize =
+          !!img.style.aspectRatio ||
+          (img.complete && img.naturalWidth > 0 && img.naturalHeight > 0);
+        if (hasReliableSize) {
+          const pageId = Number(img.dataset['pageId']);
+          if (pageId) {
+            resizePageId = pageId;
+            resizeProgress = Math.max(0, Math.min(
+              1,
+              (bounds.start - rect.top) / rect.height
+            ));
+            resizeImageHeight = rect.height;
+          }
+        }
+      }
+
       const overlap = this.isHorizontalLikeMode()
         ? Math.max(0, Math.min(rect.right, bounds.end) - Math.max(rect.left, bounds.start))
         : Math.max(0, Math.min(rect.bottom, bounds.end) - Math.max(rect.top, bounds.start));
@@ -650,6 +761,29 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
         anchorId = Number(img.dataset['pageId']) || null;
       }
     });
+
+    if (canUpdateResizeAnchor) {
+      if (resizePageId !== null && resizeProgress !== null) {
+        const current = this.resizeAnchor;
+        if (
+          current?.pageId === resizePageId &&
+          current.loadToken === this.loadToken &&
+          current.navToken === this.navToken &&
+          Math.abs(resizeProgress - current.progress) * resizeImageHeight <= 1
+        ) {
+          resizeProgress = current.progress;
+        }
+
+        this.resizeAnchor = {
+          pageId: resizePageId,
+          progress: resizeProgress,
+          loadToken: this.loadToken,
+          navToken: this.navToken
+        };
+      } else {
+        this.resizeAnchor = null;
+      }
+    }
 
     if (!anchorId) return;
 
