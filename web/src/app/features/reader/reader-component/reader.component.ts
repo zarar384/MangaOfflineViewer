@@ -55,7 +55,7 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
   // Fired when index map is rebuilt after page merge.
   private pageIndexMapUpdated$ = new Subject<void>();
 
-  private MAX_LOAD = 12;
+  private readonly MAX_LOAD = ReaderService.MAX_LOAD;
   private loadingCount = 0;
   private loadingSet = new Set<number>();
   private isLoaderVisible = false;
@@ -75,7 +75,7 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
   private loadToken = 0;
 
   private BUFFER = 15;
-  private CHAPTER_TRIGGER = 20;
+  private readonly CHAPTER_TRIGGER = ReaderService.CHAPTER_TRIGGER;
 
   visiblePages: Page[] = [];
 
@@ -201,6 +201,8 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
       // ImagePipelineService owns the blob URL cache.
       // Always revoke URLs through it to keep all caches in sync.
       this.imagePipeline.revokeAll();
+      // The window compares ids only. A fresh open can supply new sizes for the same ids.
+      this.virtualization.visiblePages.set([]);
 
       // Use the bookmark instead of currentPageId.
       // currentPageId is intentionally not updated in page mode, so restoring from
@@ -237,7 +239,7 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
       this.rebuildChapterTracking(pages);
       this.showLoaderNow();
 
-      this.loadToken++;
+      const token = ++this.loadToken;
       this.navToken++;
 
       const container = this.readerContainer?.nativeElement;
@@ -249,11 +251,13 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
       }
 
       requestAnimationFrame(() => {
+        if (this.destroyed || token !== this.loadToken) return;
+        const progress = this.reader.openProgress;
         // Scroll to the target page before enabling the observer.
         // Otherwise the observer may initialize from the wrong page and
         // update the virtualization window incorrectly.
         if (currentPageId != null) {
-          this.scrollToPageImmediately(currentPageId);
+          this.scrollToPageImmediately(currentPageId, progress);
 
           const target = this.imgRefs.find(ref =>
             Number(ref.nativeElement.dataset['pageId']) === currentPageId
@@ -261,7 +265,7 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
           if (this.reader.mode() === 'scroll' && target?.style.aspectRatio) {
             this.resizeAnchor = {
               pageId: currentPageId,
-              progress: 0,
+              progress,
               loadToken: this.loadToken,
               navToken: this.navToken
             };
@@ -279,7 +283,7 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
           // On the first open, the target page may not be rendered yet.
           // Retry once it becomes available.
           this.waitForTarget(currentPageId).then(target => {
-            if (this.destroyed) return;
+            if (this.destroyed || token !== this.loadToken) return;
 
             // Keep scrolling the user started between these frames; retry only
             // when the target has kept the same position inside the content.
@@ -292,13 +296,14 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
               Math.abs(initialContainer.scrollTop - initialScrollTop) > 0.5 &&
               Math.abs(
                 target.getBoundingClientRect().top
+                + target.getBoundingClientRect().height * progress
                 - initialContainer.getBoundingClientRect().top
                 + initialContainer.scrollTop
                 - initialScrollTop
               ) <= 1;
 
             if (!userScrolled) {
-              this.scrollToPageImmediately(currentPageId);
+              this.scrollToPageImmediately(currentPageId, progress);
 
               if (
                 this.reader.mode() === 'scroll' &&
@@ -306,7 +311,7 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
               ) {
                 this.resizeAnchor = {
                   pageId: currentPageId,
-                  progress: 0,
+                  progress,
                   loadToken: this.loadToken,
                   navToken: this.navToken
                 };
@@ -317,7 +322,7 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
             // can immediately continue to the next/previous chapter.
             if (isOpen) {
               this.reader.resetIsOpen();
-              if (target && !userScrolled) this.queueReadingProgress(currentPageId);
+              if (target && !userScrolled) this.queueReadingProgress(currentPageId, progress);
               const currentIndex = this.pageIndexMap.get(currentPageId) ?? startIndex;
 
               this.tryLoadAdjacentChapters(currentIndex, { allowPrev: true, allowNext: true });
@@ -386,7 +391,7 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
           this.observeAllImages();
 
           if (anchorId != null) {
-            this.scrollToPageImmediately(anchorId);
+            this.scrollToPageImmediately(anchorId, this.reader.openProgress);
             this.queueReadingProgress(anchorId);
           }
 
@@ -741,6 +746,12 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
       // A width change belongs to ResizeObserver until it records the new baseline.
       container.clientWidth === this.lastReaderWidth;
 
+    // At the end of a spread the browser clamps scrollLeft. A wider, still
+    // loading neighbour must not replace a fully visible selected page.
+    const selected = this.reader.mode() === 'dual' && container &&
+      container.scrollLeft + container.clientWidth >= container.scrollWidth - 1
+      ? this.reader.currentPageBookmark() : undefined;
+    let selectedFullyVisible = false;
     let anchorId: number | null = null;
     let bestOverlap = 0;
     let resizeCandidateSeen = false;
@@ -783,6 +794,9 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
       const overlap = this.isHorizontalLikeMode()
         ? Math.max(0, Math.min(rect.right, bounds.end) - Math.max(rect.left, bounds.start))
         : Math.max(0, Math.min(rect.bottom, bounds.end) - Math.max(rect.top, bounds.start));
+      if (selected != null && Number(img.dataset['pageId']) === selected) {
+        selectedFullyVisible = rect.width > 0 && overlap >= rect.width - 0.5;
+      }
       if (overlap > bestOverlap) {
         bestOverlap = overlap;
         anchorId = Number(img.dataset['pageId']) || null;
@@ -813,6 +827,7 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
       }
     }
 
+    if (selectedFullyVisible && selected != null) anchorId = selected;
     if (!anchorId) return;
 
     // In page mode currentPage is owned by navigation flow.
@@ -1562,7 +1577,7 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
   }
 
   /** Applies current-mode scroll geometry to an already rendered page. */
-  private scrollToPageImmediately(pageId: number): void {
+  private scrollToPageImmediately(pageId: number, progress = 0): void {
     const container = this.readerContainer?.nativeElement;
     if (!container) return;
 
@@ -1574,7 +1589,7 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
       (id) => this.imgRefs.find(r => Number(r.nativeElement.dataset['pageId']) === id)?.nativeElement,
       container,
       this.reader.mode(),
-      0
+      progress
     );
 
   }

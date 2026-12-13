@@ -28,6 +28,25 @@ export class ImagePipelineService implements OnDestroy {
     }
   }
 
+  /** Legacy imports can lack dimensions. Measure only the metadata needed for this open. */
+  async measurePage(page: Page): Promise<void> {
+    if (page.id == null) return;
+
+    const src = (await this.pagesRepo.get(page.id))?.src;
+    if (!src) return;
+    const url = typeof src === 'string' ? src : URL.createObjectURL(src);
+    try {
+      const img = new Image();
+      await this.loadIntoElement(img, url);
+      if (img.naturalWidth && img.naturalHeight) {
+        page.width = img.naturalWidth;
+        page.height = img.naturalHeight;
+      }
+    } finally {
+      if (typeof src !== 'string') URL.revokeObjectURL(url);
+    }
+  }
+
   /** Returns direct src for strings or cached object url for blobs. */
   async getUrl(page: Page): Promise<string> {
     if (typeof page.src === 'string') return page.src;

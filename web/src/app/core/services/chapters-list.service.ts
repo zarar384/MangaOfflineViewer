@@ -1,5 +1,7 @@
 import { Injectable, computed, signal } from '@angular/core';
 import { Chapter } from '../models/chapter.model';
+import { ReadingProgress } from '../models/reading-progress.model';
+import { ReadingProgressRepository } from '../repositories/reading-progress.repository';
 import { ChaptersRepository, reconcileChapterOrder } from '../repositories/chapters.repository';
 import { LanguageService } from './language.service';
 import { LoadingService } from './loading.service';
@@ -19,6 +21,12 @@ export class ChaptersListService {
   /** What the UI renders: pending draft if present, otherwise DB state */
   readonly displayChapters = computed(() => this.pendingOrder() ?? this.chapters());
 
+  readonly readingProgress = signal<ReadingProgress | undefined>(undefined);
+  readonly currentChapterIndex = computed(() => {
+    const id = this.readingProgress()?.chapterId;
+    return id == null ? -1 : this.displayChapters().findIndex(chapter => chapter.id === id);
+  });
+
   private mangaId: number | null = null;
   private reloadToken = 0;
   
@@ -27,6 +35,7 @@ export class ChaptersListService {
 
   constructor(
     private chaptersRepo: ChaptersRepository,
+    private progressRepo: ReadingProgressRepository,
     private langService: LanguageService,
     private loading: LoadingService
   ) { }
@@ -34,6 +43,7 @@ export class ChaptersListService {
   setMangaId(id: number | null) {
     if (this.mangaId !== id) {
       this.pendingOrder.set(null);
+      this.readingProgress.set(undefined);
       this.chapters.set([]);
     }
     this.mangaId = id;
@@ -47,10 +57,14 @@ export class ChaptersListService {
       this.chapters.set([]);
       return;
     }
-    const list = await this.chaptersRepo.getAll(id);
+    const [list, progress] = await Promise.all([
+      this.chaptersRepo.getAll(id),
+      this.progressRepo.get(id)
+    ]);
     // ignore stale results after another reload or manga change
     if (token !== this.reloadToken || id !== this.mangaId) return;
     this.chapters.set(list);
+    this.readingProgress.set(progress);
 
     const pending = this.pendingOrder();
     if (pending) {

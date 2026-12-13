@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, ElementRef, EventEmitter, HostListener, Output, QueryList, ViewChildren, computed, effect, inject, signal } from '@angular/core';
+import { Component, ElementRef, EventEmitter, HostListener, Output, QueryList, ViewChildren, computed, effect, inject, resource, signal } from '@angular/core';
 import { UiStateService } from '../../../core/services/ui-state.service';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { Tab } from '../../../core/models/tab.model';
@@ -35,6 +35,14 @@ export class TabsComponent {
 
   @ViewChildren('menu')
   menus!: QueryList<ElementRef<HTMLElement>>;
+
+  // Only query visible library pages. Returning home creates a fresh card list.
+  readonly progressById = resource({
+    params: () => this.tabsService.tabsState(),
+    loader: async ({ params }) => new Map(await Promise.all(
+      params.map(async ({ tab }) => [tab.id, await this.tabsService.getCardProgress(tab)] as const)
+    ))
+  });
 
   readonly tabs = computed(() => {
     const showBlurredContent = this.uiState.showBlurredContent();

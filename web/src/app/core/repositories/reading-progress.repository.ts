@@ -6,7 +6,11 @@ import { ReadingProgress } from '../models/reading-progress.model';
 export class ReadingProgressRepository {
   /** Returns the single persisted progress record for a manga. */
   get(tabId: number): Promise<ReadingProgress | undefined> {
-    return db.readingProgress.get(tabId);
+    return db.readingProgress.get(tabId).catch(error => {
+      // Reading must still work when progress is unavailable.
+      console.warn('Failed to load reading progress', error);
+      return undefined;
+    });
   }
 
   /** Inserts or replaces the progress record for a manga. */

@@ -15,6 +15,8 @@ import { SearchTagKey, SearchToken, SearchTokenType } from 'src/app/shared/model
 import { ArtistsRepository } from '../repositories/artist.repository';
 import { TagsRepository } from '../repositories/tags.repository';
 import { ChaptersRepository } from '../repositories/chapters.repository';
+import { ReadingProgressRepository } from '../repositories/reading-progress.repository';
+import { ImagePipelineService } from '../../features/reader/engine/image-pipeline.service';
 
 const PREVIEW_KEY_PREFIX = 'preview:';
 
@@ -40,6 +42,7 @@ export class TabsService {
 
   // ignore results from older list requests
   private loadToken = 0;
+  private openToken = 0;
 
   private hydrated = signal(false);
 
@@ -70,6 +73,8 @@ export class TabsService {
     private url: ObjectUrlService,
     private uiState: UiStateService,
     private pagesRepo: PagesRepository,
+    private progressRepo: ReadingProgressRepository,
+    private images: ImagePipelineService,
     private chaptersRepo: ChaptersRepository,
     private reader: ReaderService,
     private draftService: MangaDraftService,
@@ -399,6 +404,60 @@ export class TabsService {
     this.url.releaseUrl(`${PREVIEW_KEY_PREFIX}${tab.id ?? tab.name}`, owner);
   }
 
+  /** Resolve card numbers from the same ordering used by the reader and chapter list. */
+  async getCardProgress(tab: Tab) {
+    if (tab.id == null) return null;
+    try {
+      const saved = await this.progressRepo.get(tab.id);
+      if (!saved) return null;
+
+      const ids = await this.pagesRepo.getOrderedIds(tab.id);
+      const position = ids.indexOf(saved.pageId) + 1;
+      if (!position) return null;
+      const percent = position / ids.length * 100;
+      if (tab.mode === ViewMod.Single) {
+        return { page: position, pages: ids.length, chapter: null, chapters: 0, percent };
+      }
+
+      const chapters = await this.chaptersRepo.getAll(tab.id);
+      const index = chapters.findIndex(chapter => chapter.id === saved.chapterId);
+      if (index < 0) return null;
+      const chapterIds = await this.pagesRepo.getOrderedIds(tab.id, chapters[index]);
+      const page = chapterIds.indexOf(saved.pageId) + 1;
+      return page ? { page, pages: chapterIds.length, chapter: index + 1, chapters: chapters.length, percent } : null;
+    } catch (error) {
+      console.warn('Failed to load card progress', error);
+      return null;
+    }
+  }
+
+  /** Let the initial scroll reach the end of a chapter before the first viewport measurement. */
+  private async prepareResume(pages: PageMeta[], index: number, request: number): Promise<void> {
+    const target = pages[index];
+    const chapterId = target.chapterId;
+    if (chapterId && pages.length - index <= ReaderService.CHAPTER_TRIGGER) {
+      const next = await this.chaptersRepo.getNextChapter(chapterId);
+      if (next?.id) pages.push(...await this.pagesRepo.getMetaByChapter(next.id));
+    }
+
+    // Late image sizing above the target would move it after positioning.
+    const radius = ReaderService.MAX_LOAD;
+    if (chapterId && index < radius && (!target.width || !target.height)) {
+      const prev = await this.chaptersRepo.getPrevChapter(chapterId);
+      if (prev?.id) {
+        const before = await this.pagesRepo.getMetaByChapter(prev.id);
+        pages.unshift(...before);
+        index += before.length;
+      }
+    }
+    for (const page of pages.slice(Math.max(0, index - radius), index + radius)) {
+      if (request !== this.openToken) return;
+      if (!(page.width && page.width > 0 && page.height && page.height > 0)) {
+        await this.images.measurePage(page);
+      }
+    }
+  }
+
   async open({
     mangaId = null,
     pageId = null,
@@ -409,7 +468,7 @@ export class TabsService {
     chapterId?: number | null;
   }) {
 
-    // clear states
+    const request = ++this.openToken;
     this.draftService.clear();
     this.reader.close();
 
@@ -419,6 +478,7 @@ export class TabsService {
     }
 
     const tab = await this.getTabById(mangaId);
+    if (request !== this.openToken) return;
     if (!tab) {
       await this.setSelectedManga(null);
       return;
@@ -430,26 +490,32 @@ export class TabsService {
       return;
     }
 
-    // load pages 
-    let pages: PageMeta[] = [];
+    // An explicit page always wins, even if it is the saved page.
+    const [pages, saved] = await Promise.all([
+      chapterId ? this.pagesRepo.getMetaByChapter(chapterId) : this.pagesRepo.getMeta(mangaId),
+      pageId == null ? this.progressRepo.get(mangaId) : undefined
+    ]);
+    if (request !== this.openToken || !pages.length) return;
 
-    if (chapterId) {
-      pages = await this.pagesRepo.getMetaByChapter(chapterId);
-    } else {
-      pages = await this.pagesRepo.getMeta(mangaId);
+    const index = saved && saved.chapterId === chapterId
+      ? pages.findIndex(page => page.id === saved.pageId && page.tabId === mangaId)
+      : -1;
+    const resume = index >= 0 ? saved : undefined;
+    const currentPageId = pageId ?? resume?.pageId ?? pages[0].id;
+    if (resume && (this.uiState.getValue<string>('readerMode') ?? 'scroll') === 'scroll') {
+      await this.prepareResume(pages, index, request).catch(error =>
+        console.warn('Failed to prepare the saved viewport', error)
+      );
+      if (request !== this.openToken) return;
     }
-
-    if (!pages.length) return;
-
-    // determine current page id
-    const currentPageId = pageId ?? pages[0].id!;
 
     // open reader 
     this.reader.open({
       mangaId,
       chapterId,
       pages,
-      currentPageId
+      currentPageId,
+      progress: resume?.progress
     });
 
     // set mode in UI
@@ -466,8 +532,10 @@ export class TabsService {
         return;
       }
 
-      // try to find the tab by mangaId. If not found, navigate home and clear selection
+      // Ignore a lookup superseded by another tab or a return to the library.
+      const request = this.openToken;
       const tab = await this.getTabById(mangaId);
+      if (request !== this.openToken) return;
       if (!tab) {
         this.uiState.navigate(ViewMod.Home);
         this.uiState.setSelectedManga(null);

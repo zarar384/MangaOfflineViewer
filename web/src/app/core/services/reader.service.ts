@@ -10,6 +10,9 @@ import { ReadingMode } from '../../features/reader/engine/interfaces/reader-sett
 @Injectable({ providedIn: 'root' })
 export class ReaderService {
 
+  static readonly CHAPTER_TRIGGER = 20;
+  static readonly MAX_LOAD = 12;
+
   private readonly progressRepo = inject(ReadingProgressRepository);
   private lastProgress: { position: ReadingProgress; onlyIfMissing: boolean } | null = null;
   private progressSaveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -31,6 +34,11 @@ export class ReaderService {
   private _navTick = signal(0);
 
   private _isOpen = signal<boolean>(false);
+  private initialProgress = 0;
+
+  get openProgress(): number {
+    return this._isOpen() && this._mode() === 'scroll' ? this.initialProgress : 0;
+  }
 
   // Helps component distinguish open flow from merge flow.
   private _pagesUpdateKind = signal<'open' | 'merge' | 'reset'>('reset');
@@ -74,8 +82,11 @@ export class ReaderService {
     chapterId: number | null;
     pages: PageMeta[];
     currentPageId?: number;
+    progress?: number;
     isOpen?: boolean;
   }): void {
+    const progress = params.progress ?? 0;
+    this.initialProgress = Number.isFinite(progress) ? Math.min(1, Math.max(0, progress)) : 0;
     this._pagesUpdateKind.set('open');
     this._isOpen.set(params.isOpen ?? true);
     this._mangaId.set(params.mangaId);
@@ -100,6 +111,7 @@ export class ReaderService {
 
   /** Navigates to page and forces nav effect. */
   goToPage(pageId: number): void {
+    this.initialProgress = 0;
     this._currentPageId.set(pageId);
     this._currentPageBookmark.set(pageId);
     this._navTick.update(v => v + 1);
@@ -124,7 +136,7 @@ export class ReaderService {
     const previous = this.lastProgress?.position;
     if (previous?.pageId === page.id && previous.progress === progress) return;
 
-    // Single opens at the top on reload. Keep an existing position until the reader moves.
+    // A fallback open at the top must not erase a saved position after a failed read.
     const onlyIfMissing = !previous && page.chapterId == null &&
       page.id === this._pages()[0]?.id && progress === 0;
     this.lastProgress = {

@@ -9,8 +9,11 @@
   </div>
 
   <!-- keep item state attached to the same chapter after reorder -->
+  @let currentIndex = isEditMode() ? -1 : listService.currentChapterIndex();
   @for (chapter of chapters(); track chapter.id) {
-  <movl-chapter-item [chapter]="chapter" [isGlobalEditMode]="isEditMode()">
+  <movl-chapter-item [chapter]="chapter" [isGlobalEditMode]="isEditMode()"
+    [isRead]="$index < currentIndex"
+    [currentPageId]="$index === currentIndex ? listService.readingProgress()?.pageId : undefined">
   </movl-chapter-item>
   }
 

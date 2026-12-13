@@ -23,6 +23,8 @@ import { MolvLoaderComponent } from '../molv-loader/molv-loader.component';
 export class ChapterItemComponent implements OnChanges {
 
   @Input({ required: true }) chapter!: Chapter;
+  @Input() isRead = false;
+  @Input() currentPageId?: number;
   @Input() isGlobalEditMode = false; // if true, all items are in edit mode
 
   private listService = inject(ChaptersListService);
@@ -86,7 +88,7 @@ export class ChapterItemComponent implements OnChanges {
 
     this.tabService.open({
       mangaId: this.chapter.tabId!,
-      pageId: null, // first
+      pageId: null,
       chapterId: this.chapter.id!
     });
   }

@@ -46,6 +46,17 @@
           <div class="cover-overlay">
             <div class="title">{{ tabData.tab.name }}</div>
           </div>
+          @if (!tabData.isConcealed && progressById.value()?.get(tabData.tab.id); as progress) {
+          <span class="reading-progress" aria-hidden="true">
+            <span class="reading-progress-fill" [style.width.%]="progress.percent"></span>
+          </span>
+          <span class="reading-progress-tip">
+            @if (progress.chapter !== null) {
+            <span>{{ 'chapter' | transloco }} {{ progress.chapter }} / {{ progress.chapters }}</span>
+            }
+            <span>{{ 'page' | transloco }} {{ progress.page }} / {{ progress.pages }}</span>
+          </span>
+          }
         </div>
         <div class="meta">
           <div class="meta-actions">

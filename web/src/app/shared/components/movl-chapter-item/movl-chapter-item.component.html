@@ -1,4 +1,5 @@
-<div class="chapter-item">
+<div class="chapter-item" [class.is-read]="!isEditMode && isRead"
+  [attr.aria-current]="!isEditMode && currentPageId != null ? 'true' : null">
   <div class="chapter-header">
     <div class="left">
       @if(isGlobalEditMode)
@@ -84,8 +85,11 @@
     }
     @else {
       <!-- pages -->
-      <div class="page-item" *ngFor="let pageId of pageIds; let i = index" (click)="openPage(pageId)">
-        {{ i + 1 }} {{ pagesCount !== 1 ? ('pages' | transloco) : ('page' | transloco) }}
+      @let currentPageIndex = currentPageId == null ? -1 : pageIds.indexOf(currentPageId);
+      <div class="page-item" *ngFor="let pageId of pageIds; let i = index" (click)="openPage(pageId)"
+        [class.is-read]="isRead || i < currentPageIndex"
+        [attr.aria-current]="i === currentPageIndex ? 'page' : null">
+        {{ 'page' | transloco }} {{ i + 1 }}
 
         @if(hasBookmark(pageId)) {
         <img src="assets/icons/molv-bookmark.svg" class="molv-bookmark-icon">

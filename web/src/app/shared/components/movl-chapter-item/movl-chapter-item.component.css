@@ -75,6 +75,30 @@
   text-shadow: 0 0 6px var(--accent-color);
 }
 
+.chapter-item.is-read .title-container,
+.chapter-item.is-read .count,
+.page-item.is-read {
+  color: #9da8c0;
+}
+
+.chapter-item[aria-current] {
+  box-shadow: inset 3px 0 var(--accent1);
+  background-color: rgba(255, 126, 179, .06);
+}
+
+.chapter-item[aria-current] .title-container,
+.chapter-item[aria-current] .count,
+.page-item[aria-current] {
+  color: var(--accent1);
+}
+
+.page-item[aria-current] {
+  padding-left: 10px;
+  border-radius: 4px;
+  box-shadow: inset 3px 0 var(--accent1);
+  background: linear-gradient(90deg, rgba(255, 126, 179, .14), transparent);
+}
+
 .bookmark-count {
   margin-left: 8px;
   padding: 2px 8px;
