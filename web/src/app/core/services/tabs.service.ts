@@ -411,20 +411,15 @@ export class TabsService {
       const saved = await this.progressRepo.get(tab.id);
       if (!saved) return null;
 
-      const ids = await this.pagesRepo.getOrderedIds(tab.id);
-      const position = ids.indexOf(saved.pageId) + 1;
-      if (!position) return null;
-      const percent = position / ids.length * 100;
-      if (tab.mode === ViewMod.Single) {
-        return { page: position, pages: ids.length, chapter: null, chapters: 0, percent };
-      }
-
-      const chapters = await this.chaptersRepo.getAll(tab.id);
-      const index = chapters.findIndex(chapter => chapter.id === saved.chapterId);
+      const single = tab.mode === ViewMod.Single;
+      const chapters = single ? [] : await this.chaptersRepo.getAll(tab.id);
+      const index = single ? 0 : chapters.findIndex(chapter => chapter.id === saved.chapterId);
       if (index < 0) return null;
-      const chapterIds = await this.pagesRepo.getOrderedIds(tab.id, chapters[index]);
-      const page = chapterIds.indexOf(saved.pageId) + 1;
-      return page ? { page, pages: chapterIds.length, chapter: index + 1, chapters: chapters.length, percent } : null;
+
+      const current = await this.pagesRepo.getCardPosition(tab.id, saved.pageId, chapters, index);
+      if (!current) return null;
+      const { page, pages, position, total } = current;
+      return { page, pages, chapter: single ? null : index + 1, chapters: chapters.length, percent: position / total * 100 };
     } catch (error) {
       console.warn('Failed to load card progress', error);
       return null;

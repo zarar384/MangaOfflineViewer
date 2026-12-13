@@ -19,6 +19,10 @@ pids/
 coverage/
 .nyc_output/
 
+# Playwright
+web/test-results/
+web/playwright-report/
+
 # Grunt intermediate storage
 .grunt/
 

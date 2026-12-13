@@ -177,6 +177,7 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
           this.updateVisiblePages(anchorIndex);
         }
 
+        const token = this.loadToken;
         requestAnimationFrame(() => {
           this.observeNewImages();
           this.loadVisibleRange();
@@ -186,7 +187,10 @@ export class ReaderComponent implements AfterViewInit, OnDestroy {
             // uniformly for every mode (including page mode) - no need for
             // a mode-specific re-scroll here anymore.
             requestAnimationFrame(() => {
+              if (this.destroyed || token !== this.loadToken) return;
               this.isPrepending = false;
+              // A scroll during prepend was ignored. Read the actual position after compensation.
+              if (mode === 'scroll' && this.reader.mode() === mode) this.updateReadingPosition();
 
               // Warm newly prepended images with a larger preload range.
               requestAnimationFrame(() => {

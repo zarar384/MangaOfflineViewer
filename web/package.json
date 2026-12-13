@@ -7,7 +7,8 @@
     "start": "npm run version:generate && ng serve --configuration development",
     "start:open": "npm run version:generate && ng serve --open --configuration development",
     "build": "npm run version:generate && ng build --configuration production-local",
-    "test": "ng test",
+    "test": "npm run build && npm run test:reader",
+    "test:reader": "tsc -p tests/tsconfig.json && playwright test",
     "deploy:gh": "npm run build:gh && npx angular-cli-ghpages --dir=dist/MangaOfflineViewerAngular/MangaOfflineViewer",
     "version:generate": "node scripts/generate-app-version.mjs",
     "postinstall": "npm run version:generate",
@@ -35,6 +36,7 @@
     "@angular-devkit/build-angular": "^20.0.6",
     "@angular/cli": "^20.3.10",
     "@angular/compiler-cli": "^20.3.12",
+    "@playwright/test": "1.66.0",
     "angular-cli-ghpages": "^3.0.2",
     "typescript": "5.8.2"
   }

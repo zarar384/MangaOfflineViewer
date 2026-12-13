@@ -78,6 +78,8 @@ export class MangaHomeComponent {
     query: string;
   }) {
 
+    // The search input also emits its initial value after the debounce.
+    if (event.query === this.tabsService.searchQueryState()) return;
     this.tabsService.filterByTokens(
       event.tokens,
       event.query

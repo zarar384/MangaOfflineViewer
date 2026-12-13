@@ -15,7 +15,8 @@ Run from `web/`:
 - `npx ng serve --open` - dev server.
 - `web/cheatsheet.txt` is the maintained command reference.
 
-There is no test setup: `angular.json` defines no `test` target and the repository contains no spec files, so `npm test` fails.
+Reader tests live in `web/tests/reader/`. Install browsers with `npx playwright install --only-shell chromium webkit`.
+`npm test` builds production-local and runs Playwright. `npm run test:reader` reuses an existing build.
 `npm run build` builds `production-local`; `npm run build:gh` builds `production-gh`.
 These scripts generate app version metadata first. Before direct `ng` commands, run `npm run version:generate`.
 `npm ci` also generates the ignored `core/generated/app-version.ts`; never commit that generated file.

@@ -80,6 +80,7 @@ firstNewId идет раньше firstVisibleId в global index
 После снятия `isPrepending`:
 
 ```txt
+scroll mode -> updateReadingPosition() // учесть прокрутку во время вставки страниц сверху
 loadVisibleRange(8000 iOS / 12000 others)
 ```
 

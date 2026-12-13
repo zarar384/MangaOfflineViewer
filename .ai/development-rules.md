@@ -54,8 +54,8 @@ These are instructions. The facts behind them live in architecture.md and implem
 ## Verification
 
 - Run `npx ng build` from `web/` after TypeScript or template changes.
-- There is no test target and no spec files. Do not add a test framework unless asked.
-- `npm run build` generates version metadata and builds production-local; `npm test` has no configured target.
+- Do not add a test framework unless asked.
+- Run `npm test` to build `production-local` and check reader behavior in Chromium and WebKit. Install browsers as described in `web/cheatsheet.txt`.
 - Before direct `ng` builds, run `npm run version:generate`.
 - Review `git status --short` and `git diff --check`. Preserve unrelated worktree changes.
 
