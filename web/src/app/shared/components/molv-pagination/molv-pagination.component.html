@@ -1,4 +1,4 @@
-<div class="pagination-controls">
+<div class="pagination-controls" [class.pagination-inline]="inline()">
 
   <!-- Prev -->
   <button
@@ -8,33 +8,39 @@
     ‹
   </button>
 
-  <!-- First + ellipsis -->
-  @if (pages().length && pages()[0] > 1) {
-    <button class="pagination-button" (click)="goToPage(1)">1</button>
-    @if (pages()[0] > 2) {
-      <span class="pagination-ellipsis">…</span>
-    }
-  }
+  <span class="pagination-compact-summary" aria-current="page">
+    {{ currentPage() }} / {{ totalPages() }}
+  </span>
 
-  <!-- Pages -->
-  @for (p of pages(); track p) {
-    <button
-      class="pagination-button"
-      [class.active]="p === currentPage()"
-      (click)="goToPage(p)">
-      {{ p }}
-    </button>
-  }
-
-  <!-- Last + ellipsis -->
-  @if (pages().length && pages()[pages().length - 1] < totalPages()) {
-    @if (pages()[pages().length - 1] < totalPages() - 1) {
-      <span class="pagination-ellipsis">…</span>
+  <div class="pagination-pages">
+    <!-- First + ellipsis -->
+    @if (pages().length && pages()[0] > 1) {
+      <button class="pagination-button" (click)="goToPage(1)">1</button>
+      @if (pages()[0] > 2) {
+        <span class="pagination-ellipsis">…</span>
+      }
     }
-    <button class="pagination-button" (click)="goToPage(totalPages())">
-      {{ totalPages() }}
-    </button>
-  }
+
+    <!-- Pages -->
+    @for (p of pages(); track p) {
+      <button
+        class="pagination-button"
+        [class.active]="p === currentPage()"
+        (click)="goToPage(p)">
+        {{ p }}
+      </button>
+    }
+
+    <!-- Last + ellipsis -->
+    @if (pages().length && pages()[pages().length - 1] < totalPages()) {
+      @if (pages()[pages().length - 1] < totalPages() - 1) {
+        <span class="pagination-ellipsis">…</span>
+      }
+      <button class="pagination-button" (click)="goToPage(totalPages())">
+        {{ totalPages() }}
+      </button>
+    }
+  </div>
 
   <!-- Next -->
   <button

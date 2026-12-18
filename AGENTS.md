@@ -15,8 +15,8 @@ Run from `web/`:
 - `npx ng serve --open` - dev server.
 - `web/cheatsheet.txt` is the maintained command reference.
 
-Reader tests live in `web/tests/reader/`. Install browsers with `npx playwright install --only-shell chromium webkit`.
-`npm test` builds production-local and runs Playwright. `npm run test:reader` reuses an existing build.
+Reader and library tests share `web/tests/app.ts`. Install browsers with `npx playwright install --only-shell chromium webkit`.
+`npm test` builds production-local and runs Playwright. Use `npm run test:reader` or `npm run test:library` to run one suite against an existing build.
 `npm run build` builds `production-local`; `npm run build:gh` builds `production-gh`.
 These scripts generate app version metadata first. Before direct `ng` commands, run `npm run version:generate`.
 `npm ci` also generates the ignored `core/generated/app-version.ts`; never commit that generated file.

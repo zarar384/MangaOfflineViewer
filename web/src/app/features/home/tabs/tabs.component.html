@@ -4,10 +4,12 @@
 
 <div class="grid">
   @for (tabData of tabs(); track tabData.tab.id) {
-  <div class="card" [class.card-concealed]="tabData.isConcealed">
+  <div class="card" [class.card-concealed]="tabData.isConcealed"
+    [class.card-selectable]="selectionMode()">
     <div class="card-content" [class.card-content-blurred]="tabData.isConcealed"
       [attr.inert]="tabData.isConcealed ? '' : null" [attr.aria-hidden]="tabData.isConcealed ? 'true' : null">
       <div class="header">
+        @if (!selectionMode()) {
         <div class="card-menu-wrapper">
           <button type="button" class="molv-card-action" [attr.aria-label]="'cardActions' | transloco"
             [attr.aria-expanded]="openedMenuId() === tabData.tab.id"
@@ -39,9 +41,10 @@
           </div>
           }
         </div>
+        }
       </div>
 
-      <button type="button" class="card-open" (click)="openChapterInTab(tabData)">
+      <button type="button" class="card-open" [disabled]="selectionMode()" (click)="openChapterInTab(tabData)">
         <div class="cover" [style.backgroundImage]="'url(' + tabData.previewUrl + ')'">
           <div class="cover-overlay">
             <div class="title">{{ tabData.tab.name }}</div>
@@ -66,7 +69,15 @@
       </button>
     </div>
 
-    @if (tabData.isConcealed) {
+    @if (selectionMode()) {
+    <input
+      type="checkbox"
+      class="card-selection-checkbox"
+      [attr.aria-label]="'selectManga' | transloco: { name: tabData.tab.name }"
+      disabled>
+    }
+
+    @if (tabData.isConcealed && !selectionMode()) {
     <button type="button" class="card-reveal" (click)="revealCard(tabData.tab.id!, $event)">
       <span>{{ 'revealCard' | transloco }}</span>
     </button>

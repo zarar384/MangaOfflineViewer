@@ -1,4 +1,4 @@
-name: Reader
+name: Reader and library
 
 on: [push, pull_request]
 
@@ -27,7 +27,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: reader-failures
+          name: playwright-failures
           path: web/test-results/
           if-no-files-found: ignore
           retention-days: 7

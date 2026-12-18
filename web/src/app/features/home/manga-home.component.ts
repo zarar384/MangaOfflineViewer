@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Output, computed } from '@angular/core';
+import { Component, EventEmitter, Output, computed, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MolvPaginationComponent } from '../../shared/components/molv-pagination/molv-pagination.component';
 import { TabsService } from '../../core/services/tabs.service';
@@ -10,6 +10,7 @@ import { MolvSearchComponent } from 'src/app/shared/components/molv-search/molv-
 import { SearchToken } from 'src/app/shared/models/search-token.model';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { MolvLoaderComponent } from '../../shared/components/molv-loader/molv-loader.component';
+import { MolvModule } from '../../shared/components/molv-module.component';
 
 @Component({
   selector: 'app-manga-home',
@@ -23,7 +24,8 @@ import { MolvLoaderComponent } from '../../shared/components/molv-loader/molv-lo
     EditTabWindowComponent,
     MolvSearchComponent,
     TranslocoPipe,
-    MolvLoaderComponent
+    MolvLoaderComponent,
+    MolvModule
   ]
 })
 export class MangaHomeComponent {
@@ -35,6 +37,7 @@ export class MangaHomeComponent {
 
   showEditWindow = false;
   tab: Tab | null = null;
+  readonly selectionMode = signal(false);
 
   constructor(
     private uiState: UiStateService,

@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, ElementRef, EventEmitter, HostListener, Output, QueryList, ViewChildren, computed, effect, inject, signal } from '@angular/core';
+import { Component, ElementRef, EventEmitter, HostListener, Output, QueryList, ViewChildren, computed, effect, inject, input, signal } from '@angular/core';
 import { UiStateService } from '../../../core/services/ui-state.service';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { Tab } from '../../../core/models/tab.model';
@@ -29,6 +29,7 @@ export class TabsComponent {
   private savingBlurIds = signal<ReadonlySet<number>>(new Set<number>());
 
   readonly blurError = signal(false);
+  readonly selectionMode = input(false);
 
   @Output() mangaSelected = new EventEmitter<number>();
   @Output() mangaToEditSelected = new EventEmitter<Tab>();
@@ -85,6 +86,7 @@ export class TabsComponent {
       this.uiState.currentView();
       this.uiState.showBlurredContent();
       this.uiState.hideBlurredContent();
+      this.selectionMode();
 
       this.revealedIds.set(new Set<number>());
       this.openedMenuId.set(null);
@@ -117,6 +119,8 @@ export class TabsComponent {
   }
 
   openChapterInTab(tabData: { tab: Tab; previewUrl: string }) {
+    if (this.selectionMode()) return;
+
     if (tabData.tab.id) {
       this.tabsService.setActiveTab(tabData.tab.id);
       this.mangaSelected.emit(tabData.tab.id);

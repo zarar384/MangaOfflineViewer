@@ -1,31 +1,7 @@
-import { expect, test as base, type Page } from '@playwright/test';
-import { resolve, sep } from 'node:path';
+import { expect, type Page } from '../app';
 import { DB_NAME } from '../../src/app/core/db.config';
 
-export { expect };
-
-// Use a clean profile for every test. Serve the prebuilt app from dist
-// to avoid running a server or depending on external fonts.
-export const test = base.extend({
-  page: async ({ page, baseURL }, use) => {
-    const dist = resolve('dist/MangaOfflineViewerAngular/MangaOfflineViewer');
-    const errors: string[] = [];
-    page.on('pageerror', error => errors.push(error.message));
-    await page.route('**/*', route => {
-      const url = new URL(route.request().url());
-      if (url.origin !== baseURL) return route.fulfill({ status: 204 });
-      const file = resolve(dist, url.pathname.slice(1) || 'index.html');
-      if (!file.startsWith(dist + sep)) return route.abort();
-      return route.fulfill({ path: file });
-    });
-
-    await page.goto('/');
-    // Wait until the app creates the database and opens an empty library.
-    await expect(page.locator('p.library-state')).toBeVisible();
-    await use(page);
-    expect(errors, 'Browser application errors').toEqual([]);
-  }
-});
+export { expect, test } from '../app';
 
 interface MangaOptions {
   mode?: 'scroll' | 'page' | 'horizontal' | 'dual';

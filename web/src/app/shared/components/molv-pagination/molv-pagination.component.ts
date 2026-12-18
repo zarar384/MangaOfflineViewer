@@ -13,6 +13,7 @@ export class MolvPaginationComponent {
   totalTabs = input<number>(0);
   currentPage = input<number>(1);
   perPage = input<number>(10);
+  inline = input(false);
 
   pageChange = output<{ page: number; perPage: number }>();
 

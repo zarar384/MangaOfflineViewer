@@ -12,15 +12,18 @@ npm run version:generate && npx ng build
 npm run build
 http-server dist/MangaOfflineViewerAngular/MangaOfflineViewer -p 8080
 
-# Тесты ридера. Запускать из web
+# Тесты библиотеки и ридера. Запускать из web
 # Один раз после npm ci установить браузеры
 npx playwright install --only-shell chromium webkit
-# Собрать проект и проверить все 6 этапов + сохранение и продолжение чтения
+# Собрать проект и проверить библиотеку, все 6 этапов ридера, сохранение и продолжение чтения
 npm test
 # Повторить на готовой сборке из dist
+npm run test:e2e
+# Проверить только библиотеку или только ридер
+npm run test:library
 npm run test:reader
 # Проверить только поворот экрана в WebKit
-npx playwright test --project=webkit -g "При повороте"
+npx playwright test --project=webkit -g "after rotation"
 
 # GitHub Page
 npm run build:gh
