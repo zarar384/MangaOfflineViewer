@@ -100,30 +100,22 @@
     }
   </div>
 
-  <div class="home-bottom" [class.selection-bottom]="selectionMode()">
-    <div class="home-pagination">
-      @if (tabsService.libraryState().status === 'ready' || tabsService.libraryState().status === 'refreshing') {
-        <molv-pagination
-          [inline]="selectionMode()"
-          [totalTabs]="tabsService.totalTabsState()"
-          [currentPage]="page()"
-          [perPage]="perPage()"
-          (pageChange)="onPageChange($event)">
-        </molv-pagination>
-      }
-    </div>
-
-    @if (selectionMode()) {
-    <div class="selection-action-bar">
-      <button type="button" class="molv-btn molv-btn-red"
-        [attr.aria-label]="'delete' | transloco"
-        disabled>{{ 'delete' | transloco }}</button>
-      <button type="button" class="molv-btn molv-btn-pink"
-        [attr.aria-label]="'saveZip' | transloco"
-        disabled>{{ 'saveZip' | transloco }}</button>
-    </div>
-    }
-  </div>
+  @if (tabsService.libraryState().status === 'ready' || tabsService.libraryState().status === 'refreshing' ||
+       (tabsService.libraryState().status === 'empty' && selectionMode() && selectedIds().size)) {
+  <molv-pagination
+    [actionsVisible]="selectionMode()"
+    [totalTabs]="tabsService.totalTabsState()"
+    [currentPage]="page()"
+    [perPage]="perPage()"
+    (pageChange)="onPageChange($event)">
+    <button type="button" class="molv-btn molv-btn-red"
+      [attr.aria-label]="'delete' | transloco"
+      disabled>{{ 'delete' | transloco }}</button>
+    <button type="button" class="molv-btn molv-btn-pink"
+      [attr.aria-label]="'saveZip' | transloco"
+      disabled>{{ 'saveZip' | transloco }}</button>
+  </molv-pagination>
+  }
 
 </div>
 

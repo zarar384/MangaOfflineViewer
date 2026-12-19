@@ -1,64 +1,46 @@
-<div class="pagination-controls" [class.pagination-inline]="inline()">
+<div #controls class="pagination-controls" [class.pagination-has-actions]="actionsVisible()">
+  <div class="pagination-main" [hidden]="!totalTabs()">
+    <button class="pagination-button prev"
+      [disabled]="currentPage() === 1"
+      (click)="goToPage(currentPage() - 1)">‹</button>
 
-  <!-- Prev -->
-  <button
-    class="pagination-button prev"
-    [disabled]="currentPage() === 1"
-    (click)="goToPage(currentPage() - 1)">
-    ‹
-  </button>
-
-  <span class="pagination-compact-summary" aria-current="page">
-    {{ currentPage() }} / {{ totalPages() }}
-  </span>
-
-  <div class="pagination-pages">
-    <!-- First + ellipsis -->
-    @if (pages().length && pages()[0] > 1) {
-      <button class="pagination-button" (click)="goToPage(1)">1</button>
-      @if (pages()[0] > 2) {
-        <span class="pagination-ellipsis">…</span>
+    <div class="pagination-pages" [style.--digits]="totalPages().toString().length">
+      @if (showEdges() && pages()[0] > 1) {
+        <button class="pagination-button" (click)="goToPage(1)">1</button>
+        @if (pages()[0] > 2) {
+          <span class="pagination-ellipsis">…</span>
+        }
       }
-    }
 
-    <!-- Pages -->
-    @for (p of pages(); track p) {
-      <button
-        class="pagination-button"
-        [class.active]="p === currentPage()"
-        (click)="goToPage(p)">
-        {{ p }}
-      </button>
-    }
-
-    <!-- Last + ellipsis -->
-    @if (pages().length && pages()[pages().length - 1] < totalPages()) {
-      @if (pages()[pages().length - 1] < totalPages() - 1) {
-        <span class="pagination-ellipsis">…</span>
+      @for (p of pages(); track p) {
+        <button class="pagination-button"
+          [class.active]="p === currentPage()"
+          [attr.aria-current]="p === currentPage() ? 'page' : null"
+          (click)="goToPage(p)">{{ p }}</button>
       }
-      <button class="pagination-button" (click)="goToPage(totalPages())">
-        {{ totalPages() }}
-      </button>
-    }
+
+      @if (showEdges() && pages()[pages().length - 1] < totalPages()) {
+        @if (pages()[pages().length - 1] < totalPages() - 1) {
+          <span class="pagination-ellipsis">…</span>
+        }
+        <button class="pagination-button" (click)="goToPage(totalPages())">{{ totalPages() }}</button>
+      }
+    </div>
+
+    <button class="pagination-button next"
+      [disabled]="currentPage() === totalPages()"
+      (click)="goToPage(currentPage() + 1)">›</button>
+
+    <div class="pagination-perpage">
+      <select class="pagination-select"
+        [ngModel]="perPage()"
+        (ngModelChange)="changePerPage($event)">
+        <option *ngFor="let v of [10,20,30,50]" [value]="v">{{ v }}</option>
+      </select>
+    </div>
   </div>
 
-  <!-- Next -->
-  <button
-    class="pagination-button next"
-    [disabled]="currentPage() === totalPages()"
-    (click)="goToPage(currentPage() + 1)">
-    ›
-  </button>
-
-  <!-- Per page -->
-  <div class="pagination-perpage">
-    <select
-      class="pagination-select"
-      [ngModel]="perPage()"
-      (ngModelChange)="changePerPage($event)">
-      <option *ngFor="let v of [10,20,30,50]" [value]="v">
-        {{ v }}
-      </option>
-    </select>
+  <div class="pagination-actions" [attr.inert]="actionsVisible() ? null : ''">
+    <ng-content></ng-content>
   </div>
 </div>

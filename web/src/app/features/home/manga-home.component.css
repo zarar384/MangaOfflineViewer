@@ -13,19 +13,14 @@
 .selection-mobile-actions { display:none; min-width:0; }
 .selection-exit { flex:0 0 auto; }
 
-.home-content { flex:1 1 auto; min-height:0; }
+.home-content { flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding-bottom:var(--library-pagination-clearance, 0); }
 .selection-mode .home-toolbar,
-.selection-mode .selection-toolbar,
-.selection-mode .home-bottom { flex:0 0 auto; }
-.selection-mode .home-content { overflow-y:auto; overscroll-behavior:contain; }
+.selection-mode .selection-toolbar { flex:0 0 auto; }
 
-.home-pagination { flex:0 0 auto; margin-top:28px; display:flex; justify-content:center; }
-.home-bottom { flex:0 0 auto; }
+@media (max-width:960px) {
+  molv-pagination .molv-btn { margin-top:8px; min-width:0; padding-inline:6px; }
+}
 
-/* Keep selection actions in flow below pagination so neither block covers cards. */
-.selection-bottom { display:flex; flex-direction:column; align-items:center; gap:10px; padding-bottom:max(0px, env(safe-area-inset-bottom)); container-type:inline-size; container-name:selection-controls; }
-.selection-bottom .home-pagination { margin-top:24px; }
-.selection-action-bar { display:flex; justify-content:flex-end; gap:8px; width:100%; box-sizing:border-box; padding:10px; border:1px solid rgba(255,107,158,.28); border-radius:12px; background:rgba(26,26,46,.96); box-shadow:0 8px 25px rgba(0,0,0,.35); backdrop-filter:blur(10px); }
 
 .library-state { margin:0 0 16px; text-align:center; }
 .library-refreshing { display:flex; align-items:center; justify-content:center; gap:8px; margin-bottom:16px; opacity:.75; }
@@ -34,7 +29,6 @@
 @media (max-width:900px) {
   .manga-home { padding:18px; }
   .home-toolbar { margin-bottom:18px; }
-  .home-pagination { margin-top:22px; }
   .library-mode-actions .molv-btn { width:38px; padding:0; }
   .selection-button-label { display:none; }
 }
@@ -48,24 +42,13 @@
   .selection-count { font-size:.9em; }
   .selection-desktop-actions { display:none; }
   .selection-mobile-actions { display:block; flex:1 1 auto; }
-  .home-pagination { margin-top:18px; }
-  .selection-action-bar { justify-content:stretch; }
-  .selection-action-bar .molv-btn { flex:1; min-height:44px; }
 }
 
 @media (max-height:520px) {
-  .manga-home.selection-mode { display:grid; grid-template-columns:minmax(0,1fr) minmax(260px,auto); grid-template-rows:auto minmax(0,1fr) auto; column-gap:8px; padding-top:8px; padding-bottom:8px; }
+  .manga-home.selection-mode { display:grid; grid-template-columns:minmax(0,1fr) minmax(260px,auto); grid-template-rows:auto minmax(0,1fr); column-gap:8px; padding-top:8px; padding-bottom:8px; }
   .selection-mode .home-toolbar { grid-column:1; margin-bottom:8px; }
   .selection-mode .selection-toolbar { grid-column:2; margin:0 0 8px; padding:6px 8px; }
   .selection-mode .home-content { grid-column:1 / -1; }
-  .selection-mode .home-bottom { grid-column:1 / -1; }
   .selection-mode .selection-desktop-actions { display:none; }
   .selection-mode .selection-mobile-actions { display:block; flex:1 1 auto; }
-  .selection-mode .selection-bottom { flex-direction:row; align-items:center; justify-content:center; gap:6px; }
-  .selection-mode .selection-bottom .home-pagination { margin-top:6px; }
-  .selection-mode .selection-action-bar { padding:6px 8px; }
-  .selection-mode .selection-action-bar .molv-btn { width:36px; min-height:36px; padding:0; font-size:0; }
-  .selection-mode .selection-action-bar .molv-btn::before { font-size:18px; line-height:1; }
-  .selection-mode .selection-action-bar .molv-btn-red::before { content:'×'; }
-  .selection-mode .selection-action-bar .molv-btn-pink::before { content:'↓'; }
 }
