@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Output, computed, signal } from '@angular/core';
+import { Component, EventEmitter, Output, computed, effect, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MolvPaginationComponent } from '../../shared/components/molv-pagination/molv-pagination.component';
 import { TabsService } from '../../core/services/tabs.service';
@@ -38,6 +38,7 @@ export class MangaHomeComponent {
   showEditWindow = false;
   tab: Tab | null = null;
   readonly selectionMode = signal(false);
+  readonly selectedIds = signal<ReadonlySet<number>>(new Set());
 
   constructor(
     private uiState: UiStateService,
@@ -45,10 +46,61 @@ export class MangaHomeComponent {
   ) { 
     this.page = computed(() => this.tabsService.libraryState().page);
     this.perPage = computed(() => this.tabsService.libraryState().perPage);
+
+    effect(() => {
+      const existingIds = this.tabsService.allTabIdsState();
+
+      this.selectedIds.update(current =>
+        new Set([...current].filter(id => existingIds.has(id)))
+      );
+    });
   }
 
   retryLoad() {
     void this.tabsService.refresh();
+  }
+
+  enterSelectionMode(): void {
+    this.clearSelection();
+    this.selectionMode.set(true);
+  }
+
+  exitSelectionMode(): void {
+    this.clearSelection();
+    this.selectionMode.set(false);
+  }
+
+  toggleSelection(id: number): void {
+    if (!id) return;
+
+    this.selectedIds.update(current => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  selectPage(): void {
+    const pageIds = this.tabsService.tabsState()
+      .map(({ tab }) => tab.id)
+      .filter((id): id is number => id !== undefined);
+
+    this.selectedIds.update(current => new Set([...current, ...pageIds]));
+  }
+
+  selectAll(): void {
+    this.selectedIds.set(new Set(this.tabsService.allTabIdsState()));
+  }
+
+  clearSelection(): void {
+    this.selectedIds.set(new Set());
+  }
+
+  onSelectionAction(value: string | null): void {
+    if (value === 'page') this.selectPage();
+    else if (value === 'all') this.selectAll();
+    else if (value === 'clear') this.clearSelection();
   }
 
   onPageChange(event: { page: number; perPage: number }) {

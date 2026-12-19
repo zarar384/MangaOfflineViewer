@@ -11,6 +11,16 @@ export class MolvDropdownComponent {
   @Input() value: any;
   @Input() placeholder: string = '';
   @Input() disabled = false;
+  @Input() resetAfterChange = false;
 
   @Output() valueChange = new EventEmitter<any>();
+
+  onValueChange(value: any, select: HTMLSelectElement): void {
+    this.value = value;
+    this.valueChange.emit(value);
+    if (this.resetAfterChange) {
+      this.value = null;
+      select.selectedIndex = 0;
+    }
+  }
 }

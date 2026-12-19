@@ -12,7 +12,7 @@
     <div class="library-mode-actions">
       <button type="button" class="molv-btn molv-btn-pink"
         [attr.aria-label]="'select' | transloco"
-        (click)="selectionMode.set(true)">
+        (click)="enterSelectionMode()">
         <span class="selection-button-icon" aria-hidden="true">✓</span>
         <span class="selection-button-label">{{ 'select' | transloco }}</span>
       </button>
@@ -31,32 +31,40 @@
   <div class="selection-toolbar" [attr.aria-label]="'selectionControls' | transloco">
     <div class="selection-count">
       <span>{{ 'selected' | transloco }}:</span>
-      <strong>0</strong>
+      <strong>{{ selectedIds().size }}</strong>
     </div>
 
     <div class="selection-desktop-actions">
-      <button type="button" class="molv-btn" disabled>{{ 'selectPage' | transloco }}</button>
-      <button type="button" class="molv-btn" disabled>{{ 'selectAll' | transloco }}</button>
-      <button type="button" class="molv-btn" disabled>{{ 'clearSelection' | transloco }}</button>
+      <button type="button" class="molv-btn"
+        [disabled]="tabsService.libraryState().status === 'loading' || tabsService.libraryState().status === 'error'"
+        (click)="selectPage()">{{ 'selectPage' | transloco }}</button>
+      <button type="button" class="molv-btn"
+        [disabled]="tabsService.libraryState().status === 'loading' || tabsService.libraryState().status === 'error' || tabsService.allTabIdsState().size === 0"
+        (click)="selectAll()">{{ 'selectAll' | transloco }}</button>
+      <button type="button" class="molv-btn"
+        [disabled]="selectedIds().size === 0"
+        (click)="clearSelection()">{{ 'clearSelection' | transloco }}</button>
     </div>
 
     <molv-dropdown
       class="selection-mobile-actions"
       [value]="null"
-      [disabled]="true"
+      [resetAfterChange]="true"
+      [disabled]="tabsService.libraryState().status === 'loading' || tabsService.libraryState().status === 'error'"
       [placeholder]="'selectionActions' | transloco"
       [options]="[
         { value: 'page', label: ('selectPage' | transloco) },
         { value: 'all', label: ('selectAll' | transloco) },
         { value: 'clear', label: ('clearSelection' | transloco) }
-      ]">
+      ]"
+      (valueChange)="onSelectionAction($event)">
     </molv-dropdown>
 
     <button
       type="button"
       class="molv-btn-small-remove selection-exit"
       [attr.aria-label]="'exitSelection' | transloco"
-      (click)="selectionMode.set(false)">
+      (click)="exitSelectionMode()">
       <img src="assets/icons/molv-close.svg" class="molv-close-icon" alt="">
     </button>
   </div>
@@ -84,6 +92,8 @@
       }
       <tabs
         [selectionMode]="selectionMode()"
+        [selectedIds]="selectedIds()"
+        (selectionToggled)="toggleSelection($event)"
         (mangaSelected)="onTabSelected($event)"
         (mangaToEditSelected)="onMangaToEditSelected($event)">
       </tabs>

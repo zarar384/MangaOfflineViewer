@@ -1,5 +1,5 @@
 <div class="molv-select-wrapper">
-    <select class="molv-select" [(ngModel)]="value" [disabled]="disabled" (ngModelChange)="valueChange.emit($event)">
+    <select #select class="molv-select" [ngModel]="value" [disabled]="disabled" (ngModelChange)="onValueChange($event, select)">
 
         @if (placeholder) {
         <option [ngValue]="null">

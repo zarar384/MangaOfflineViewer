@@ -30,9 +30,11 @@ export class TabsComponent {
 
   readonly blurError = signal(false);
   readonly selectionMode = input(false);
+  readonly selectedIds = input<ReadonlySet<number>>(new Set());
 
   @Output() mangaSelected = new EventEmitter<number>();
   @Output() mangaToEditSelected = new EventEmitter<Tab>();
+  @Output() selectionToggled = new EventEmitter<number>();
 
   @ViewChildren('menu')
   menus!: QueryList<ElementRef<HTMLElement>>;
@@ -125,6 +127,11 @@ export class TabsComponent {
       this.tabsService.setActiveTab(tabData.tab.id);
       this.mangaSelected.emit(tabData.tab.id);
     }
+  }
+
+  toggleSelection(id: number): void {
+    if (!this.selectionMode() || !id) return;
+    this.selectionToggled.emit(id);
   }
 
   openEditWindow(tab: Tab) {

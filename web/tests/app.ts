@@ -7,11 +7,12 @@ export { expect };
 // Use a clean profile for every test. Serve the prebuilt app from dist
 // to avoid running a server or depending on external fonts.
 export const test = base.extend({
-  page: async ({ page, baseURL }, use) => {
+  page: async ({ page, context, baseURL }, use) => {
     const dist = resolve('dist/MangaOfflineViewerAngular/MangaOfflineViewer');
     const errors: string[] = [];
-    page.on('pageerror', error => errors.push(error.message));
-    await page.route('**/*', route => {
+    // Serve the same build and catch errors in every tab opened by the test.
+    context.on('weberror', event => errors.push(event.error().message));
+    await context.route('**/*', route => {
       const url = new URL(route.request().url());
       // Complete the font import with an empty stylesheet. A 204 response can
       // leave the production stylesheet in print mode in WebKit.

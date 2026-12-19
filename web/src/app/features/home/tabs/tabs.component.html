@@ -5,7 +5,9 @@
 <div class="grid">
   @for (tabData of tabs(); track tabData.tab.id) {
   <div class="card" [class.card-concealed]="tabData.isConcealed"
-    [class.card-selectable]="selectionMode()">
+    [class.card-selectable]="selectionMode()"
+    [class.card-selected]="selectionMode() && !!tabData.tab.id && selectedIds().has(tabData.tab.id)"
+    (click)="selectionMode() && toggleSelection(tabData.tab.id!)">
     <div class="card-content" [class.card-content-blurred]="tabData.isConcealed"
       [attr.inert]="tabData.isConcealed ? '' : null" [attr.aria-hidden]="tabData.isConcealed ? 'true' : null">
       <div class="header">
@@ -73,8 +75,10 @@
     <input
       type="checkbox"
       class="card-selection-checkbox"
+      [checked]="selectedIds().has(tabData.tab.id!)"
       [attr.aria-label]="'selectManga' | transloco: { name: tabData.tab.name }"
-      disabled>
+      (click)="$event.stopPropagation()"
+      (change)="toggleSelection(tabData.tab.id!)">
     }
 
     @if (tabData.isConcealed && !selectionMode()) {

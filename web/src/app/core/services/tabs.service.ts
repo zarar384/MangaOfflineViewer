@@ -61,6 +61,9 @@ export class TabsService {
   readonly tabsState = computed(() => this.library().tabs);
   readonly totalTabsState = computed(() => this.library().totalTabs);
 
+  private allTabIds = signal<ReadonlySet<number>>(new Set());
+  readonly allTabIdsState = this.allTabIds.asReadonly();
+
   private activeTabId = signal<number | null>(null);
   readonly activeTabIdState = this.activeTabId.asReadonly();
 
@@ -244,6 +247,12 @@ export class TabsService {
       let allTabs = await this.repo.getAll();
       if (!isCurrentRequest()) return;
 
+      const allTabIds = new Set(
+        allTabs
+          .map(tab => tab.id)
+          .filter((id): id is number => id !== undefined)
+      );
+
       if (hideBlurredManga) {
         allTabs = allTabs.filter(tab => !tab.isBlurred);
       }
@@ -358,6 +367,7 @@ export class TabsService {
         perPage,
         status: previewData.length ? 'ready' : 'empty'
       });
+      this.allTabIds.set(allTabIds);
 
       previousTabs.forEach(({ tab, previewOwner }) => this.releasePreview(tab, previewOwner));
       this.url.pruneUnownedByPrefix(PREVIEW_KEY_PREFIX);

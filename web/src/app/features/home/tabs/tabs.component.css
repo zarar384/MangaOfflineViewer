@@ -6,10 +6,10 @@
 
 .card.card-selectable:hover { transform:none; box-shadow:0 6px 20px rgba(2,6,23,.6); }
 .card.card-selected { border-color:var(--accent1); box-shadow:0 0 0 1px rgba(255,126,179,.9),0 8px 24px rgba(255,115,184,.2); }
-.card-selection-checkbox { appearance:none; position:absolute; top:8px; right:8px; z-index:40; width:24px; height:24px; margin:0; box-sizing:border-box; border:2px solid #c8d0e7; border-radius:7px; background:rgba(20,25,39,.88); box-shadow:0 2px 10px rgba(0,0,0,.35); opacity:1; }
+.card-selection-checkbox { appearance:none; position:absolute; top:8px; right:8px; z-index:40; width:24px; height:24px; margin:0; box-sizing:border-box; border:2px solid #c8d0e7; border-radius:7px; background:rgba(20,25,39,.88); box-shadow:0 2px 10px rgba(0,0,0,.35); opacity:1; cursor:pointer; }
 .card-selection-checkbox:checked { border-color:var(--accent1); background:var(--accent1); }
 .card-selection-checkbox:checked::after { content:""; position:absolute; left:6px; top:2px; width:6px; height:11px; border-right:2px solid #fff; border-bottom:2px solid #fff; transform:rotate(45deg); }
-.card-selection-checkbox:disabled { cursor:not-allowed; }
+.card.card-selectable .card-open { pointer-events:none; }
 
 .cover { height:240px; background-size:cover; background-position:center; position:relative; border-radius:12px 12px 0 0; overflow:hidden; }
 

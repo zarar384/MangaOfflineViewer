@@ -1,38 +1,11 @@
 import { expect, test, type Page } from '../app';
-import { DB_NAME } from '../../src/app/core/db.config';
+import { createLibrary, selectButton } from './library';
 
 const screens = [
   [320, 568], [390, 844],                       // Narrow phones
   [568, 320], [640, 360], [844, 390], [915, 412], // Landscape
   [1366, 768], [1920, 1080]                    // Desktop
 ] as const;
-
-// Only the titles affect pagination. Skip images and chapters so even a
-// 100-page library stays small and the app still calculates the page count.
-async function createLibrary(page: Page, count: number) {
-  await page.evaluate(async ({ dbName, count }) => {
-    const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open(dbName);
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-
-    const tx = db.transaction('tabs', 'readwrite');
-    const tabs = tx.objectStore('tabs');
-    for (let id = 1; id <= count; id++) {
-      tabs.add({ id, name: 'Book ' + id, mode: 'single', createdAt: id, updatedAt: id });
-    }
-    await new Promise<void>((resolve, reject) => {
-      tx.oncomplete = () => resolve();
-      tx.onabort = () => reject(tx.error);
-    });
-    db.close();
-  }, { dbName: DB_NAME, count });
-  await page.reload();
-  await expect(page.locator('.card').first()).toBeVisible({ timeout: 30000 });
-}
-
-const selectButton = '.library-mode-actions button:first-child';
 
 // A button can be visible to Playwright even when part of it is off screen.
 // Check each button, including the first and last numbers after wrapping.
