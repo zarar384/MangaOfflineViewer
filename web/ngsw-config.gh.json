@@ -9,6 +9,7 @@
       "resources": {
         "files": [
           "/index.html",
+          "/assets/fonts/amatic-sc/**",
           "/**/*.js",
           "/**/*.css"
         ]
