@@ -58,6 +58,10 @@
               "deployUrl": "/"
             },
             "production-gh": {
+              "assets": [
+                "src/assets",
+                { "glob": ".gitattributes", "input": "gh-pages", "output": "/" }
+              ],
               "serviceWorker": true,
               "ngswConfigPath": "ngsw-config.gh.json",
               "optimization": true,

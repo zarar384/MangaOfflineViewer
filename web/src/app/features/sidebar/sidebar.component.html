@@ -31,8 +31,9 @@
             </div>
             <div class="build-date">
                 {{'buildDate' | transloco}}:
-                <time [attr.datetime]="appVersion.builtAt">{{ appVersion.builtAt | date:'yyyy-MM-dd HH:mm:ss':'UTC' }}
-                    UTC</time>
+                <time [attr.datetime]="appVersion.builtAt" [title]="appVersion.builtAt">
+                    {{ appVersion.builtAt | date:'yyyy-MM-dd HH:mm:ss' }}
+                </time>
             </div>
         </div>
     </div>
