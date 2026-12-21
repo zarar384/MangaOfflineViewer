@@ -1,0 +1,2 @@
+# Angular already hashed these build artifacts in ngsw.json. Preserve their bytes.
+* -text
