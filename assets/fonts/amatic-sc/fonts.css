@@ -1,0 +1,13 @@
+@font-face {
+  font-family: "Amatic SC";
+  src: url("./AmaticSC-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Amatic SC";
+  src: url("./AmaticSC-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-display: swap;
+}
