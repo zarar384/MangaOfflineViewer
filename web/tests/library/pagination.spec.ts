@@ -197,14 +197,18 @@ test('Restore page numbers when the navigation row has room again', async ({ pag
   await buttons.getByText('5', { exact: true }).click();
   await expect(panel.locator('.active')).toHaveText('5');
   await expect(buttons).toHaveCount(7);
+  // Resizing from the mobile viewport starts a min-width transition.
+  await panel.evaluate(async el => {
+    await Promise.all(el.getAnimations().map(animation => animation.finished));
+  });
   const original = await panel.boundingBox();
   await page.locator(selectButton).click();
 
   // Check both sides of each layout change. Keep page 5 even if it is the only number left.
-  for (const width of [961, 960, 769, 768, 481, 480, 320, 290, 260, 1366]) {
+  for (const width of [961, 960, 769, 768, 481, 480, 320, 290, 260, 240, 1366]) {
     await page.setViewportSize({ width, height: 768 });
     await checkControls(page, true, 5);
-    if (width === 260) await expect(buttons).toHaveCount(1);
+    if (width === 240) await expect(buttons).toHaveCount(1);
   }
   await expect(buttons).toHaveCount(7);
   await page.locator('.selection-exit').click();

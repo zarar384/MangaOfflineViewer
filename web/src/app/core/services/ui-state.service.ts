@@ -1,13 +1,16 @@
-import { Injectable, signal } from '@angular/core';
+import { inject, Injectable, signal } from '@angular/core';
+import { SwUpdate } from '@angular/service-worker';
 import { ViewMod } from '../../shared/enums/viewmod.enum';
+
+type UpdateStatus = 'idle' | 'installing' | 'ready' | 'failed';
 
 @Injectable({ providedIn: 'root' })
 export class UiStateService {
   private storageKey = 'ui-state';
 
-  // signals
-  private updateAvailableSignal = signal(false);
-  updateAvailable = this.updateAvailableSignal.asReadonly();
+  private readonly updates = inject(SwUpdate, { optional: true });
+  private readonly updateStatusSignal = signal<UpdateStatus>('idle');
+  readonly updateStatus = this.updateStatusSignal.asReadonly();
 
   // View mode
   private currentViewSignal = signal<ViewMod>(ViewMod.Home);
@@ -126,13 +129,21 @@ export class UiStateService {
     this.saveState({ selectedMangaId: id });
   }
 
-  // SW UPDATE AVAILABLE
-  setUpdateAvailable(value: boolean) {
-    this.updateAvailableSignal.set(value);
+  // Update status is specific to the running tab. Never persist it in ui-state.
+  setUpdateStatus(status: UpdateStatus) {
+    this.updateStatusSignal.set(status);
   }
 
-  clearUpdate() {
-    this.updateAvailableSignal.set(false);
+  async checkForUpdate() {
+    if (!this.updates?.isEnabled) return;
+    try {
+      // The first page may not have been assigned a version by the worker
+      // yet, so also honor a successful check without a VERSION_READY event.
+      if (await this.updates.checkForUpdate()) this.setUpdateStatus('ready');
+    } catch (error) {
+      console.error('[SW] Update check failed', error);
+      if (this.updateStatus() !== 'ready') this.setUpdateStatus('failed');
+    }
   }
 
   // CONTENT VISIBILITY

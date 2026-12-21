@@ -112,7 +112,12 @@ This avoids synchronization complexity and enables full offline usage.
 
 - Uses Angular built-in Service Worker
 - Configured per environment via `ngsw-config.local.json` / `ngsw-config.gh.json`
-- No custom worker logic
+- Netlify runs `npm run build:netlify` in `web/` via the root `netlify.toml`.
+  It keeps the existing worker URL and loads Angular's worker through
+  [a small adapter](web/src/netlify-worker.js). The adapter removes Netlify's
+  hosting comment from the fetched index before Angular verifies its hash.
+  Other changes to the HTML still fail validation. Local and GitHub Pages
+  builds use the standard worker directly.
 
 ### Responsibilities
 
@@ -207,6 +212,15 @@ No bidirectional or real-time communication.
 5. IndexedDB write
 6. Reader UI consumes stored data
 7. Offline operation continues
+
+---
+
+## Third-party notices
+
+Production builds include Angular's `3rdpartylicenses.txt` and the
+[supplemental notices for Dexie and @jsverse/utils](web/src/assets/THIRD-PARTY-NOTICES.txt)
+at `assets/THIRD-PARTY-NOTICES.txt`. The Amatic SC font is distributed with
+[its own license](web/src/assets/fonts/amatic-sc/OFL.txt).
 
 ---
 

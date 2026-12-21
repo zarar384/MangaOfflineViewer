@@ -1,4 +1,5 @@
-import { Component, inject, NgZone } from '@angular/core';
+import { Component, DestroyRef, HostListener, inject, NgZone } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LayoutComponent } from './features/layout/layout.component';
 import { MolvLoaderComponent } from './shared/components/molv-loader/molv-loader.component';
 import { SwUpdate } from '@angular/service-worker';
@@ -25,29 +26,43 @@ export class AppComponent {
     private uiState: UiStateService,
     private zone: NgZone
   ) {
-    // in development mode => skip SW update checks
     if (!this.updates?.isEnabled) return;
 
-    // check for sw updates every minute
-    setInterval(() => {
-      this?.updates?.checkForUpdate();
-    }, 60_000);
-
-    this.updates.versionUpdates.subscribe(event => {
-      if (event.type === 'VERSION_READY') {
-        console.log('[SW] New version available');
-
-        // show update button in settings
-        // zone run is needed to trigger change detection from SW event
-        this.zone.run(() => {
-          this.uiState.setUpdateAvailable(true);
-        });
+    this.updates.versionUpdates.pipe(takeUntilDestroyed()).subscribe(event => {
+      switch (event.type) {
+        case 'VERSION_DETECTED':
+          this.uiState.setUpdateStatus('installing');
+          break;
+        case 'VERSION_READY':
+          this.uiState.setUpdateStatus('ready');
+          break;
+        case 'VERSION_INSTALLATION_FAILED':
+          console.error('[SW] Update installation failed', event.version.hash, event.error);
+          this.uiState.setUpdateStatus('failed');
+          break;
+        case 'NO_NEW_VERSION_DETECTED':
+          // Another poll must not disable an update already waiting for a click.
+          break;
       }
     });
 
-    this.updates.unrecoverable.subscribe(() => {
+    this.updates.unrecoverable.pipe(takeUntilDestroyed()).subscribe(event => {
+      console.error('[SW] Unrecoverable state', event.reason);
       document.location.reload();
     });
+
+    // A recurring timer inside Angular prevents registerWhenStable from
+    // registering the worker until the 30-second fallback timeout.
+    this.zone.runOutsideAngular(() => {
+      const timer = setInterval(() => this.uiState.checkForUpdate(), 60_000);
+      inject(DestroyRef).onDestroy(() => clearInterval(timer));
+    });
+  }
+
+  @HostListener('document:visibilitychange')
+  @HostListener('window:online')
+  onResume() {
+    if (!document.hidden) void this.uiState.checkForUpdate();
   }
 
   async ngOnInit() {

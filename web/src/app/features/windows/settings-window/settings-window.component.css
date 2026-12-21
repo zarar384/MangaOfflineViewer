@@ -5,4 +5,7 @@
 .setting-right {  display: flex;  justify-content: space-between;  align-items: center;  gap: 15px;}
 .setting-label {  font-weight: 500;  min-width: 100px;}
 
+.update-status { color:#ffd6e8; font:14px/1.4 system-ui, sans-serif; }
+.update-status:empty { display:none; }
+
 input[type="checkbox"] { accent-color: #ffd6e8; }

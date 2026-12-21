@@ -5,7 +5,6 @@ import { LanguageService, SupportedLangs } from '../../../core/services/language
 import { UiStateService } from '../../../core/services/ui-state.service';
 import { MolvModule } from '../../../shared/components/molv-module.component';
 import { WindowComponent } from '../../../shared/components/window/window.component';
-import { SwUpdate } from '@angular/service-worker';
 
 @Component({
   selector: 'settings-window',
@@ -18,14 +17,13 @@ export class SettingsWindowComponent {
   @Input() isVisible = false;
   @Output() closeWindow = new EventEmitter<void>();
 
-  private updates = inject(SwUpdate, { optional: true });
   private uiState = inject(UiStateService);
 
   // LANGUAGE SETTINGS
   language: SupportedLangs = SupportedLangs.EN;
 
   // SW UPDATE
-  updateAvailable = this.uiState.updateAvailable;
+  readonly updateStatus = this.uiState.updateStatus;
 
   // Expose enum to template
   supportedLangs = SupportedLangs;
@@ -50,13 +48,13 @@ export class SettingsWindowComponent {
   }
 
   // SW UPDATE 
-  async updateApp() {
-    if (!this.updates?.isEnabled) return;
-
-    await this.updates.activateUpdate();
-    this.uiState.clearUpdate();
-
-    document.location.reload();
+  updateApp() {
+    if (this.updateStatus() === 'failed') {
+      void this.uiState.checkForUpdate();
+    } else if (this.updateStatus() === 'ready') {
+      // Reload into the prepared version without mixing two sets of lazy chunks.
+      document.location.reload();
+    }
   }
 
   // BLURRED CONTENT SETTINGS

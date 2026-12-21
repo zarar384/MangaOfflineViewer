@@ -32,6 +32,23 @@ npm run build:gh
 npx angular-cli-ghpages --dir=dist/MangaOfflineViewerAngular/MangaOfflineViewer
 OR npm run deploy:gh
 
+# Netlify. 
+# Билд зелёный, деплой прошёл, а кнопка Update серая хоть час сиди жди.
+# Оказалось, Netlify иногда впихивает свой рекламный коммент в index.html уже после билда.
+# Angular к этому моменту уже посчитал хеш и записал его в ngsw.json.
+# Хеш не сходится, Service Worker отбрасывает обнову.
+#
+# netlify.toml в корне репы говорит Netlify, что собрать и откуда взять готовый билд.
+# scripts/prepare-netlify.mjs кладёт в dist мою обёртку под старым именем ngsw-worker.js,
+# а родной воркер Angular оставляет рядом как angular-worker.js.
+# src/netlify-worker.js убирает из HTML только этот коммент перед проверкой хеша.
+# Если реально поменялось что-то ещё, Angular по-прежнему завернёт обнову.
+#
+# На Netlify всё запускается само. Если хочу собрать этот вариант локально из web
+npm run build:netlify
+# Для своего сервера — npm run build, для GitHub Pages — npm run build:gh.
+# Все три команды пишут в один dist, так что перед деплоем собираю нужный вариант.
+
 # Run Dev
 npm start -- --hmr=false
 npm run start:open

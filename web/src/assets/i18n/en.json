@@ -42,6 +42,8 @@
     "readerControls": "Reader controls",
     "pageProgress": "Page {{current}} of {{total}}",
     "update": "Update",
+    "updateFailed": "Could not download the update. Try again or wait for the next automatic check.",
+    "updateInstalling": "Downloading update…",
     "save": "Save",
     "saving": "Saving...",
     "go": "Go",

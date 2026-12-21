@@ -1,0 +1,15 @@
+[build]
+  base = "web"
+  command = "npm run build:netlify"
+  publish = "dist/MangaOfflineViewerAngular/MangaOfflineViewer"
+
+# Ask intermediaries to preserve the app shell that Angular hashed at build time.
+[[headers]]
+  for = "/index.html"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate, no-transform"
+
+[[headers]]
+  for = "/"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate, no-transform"

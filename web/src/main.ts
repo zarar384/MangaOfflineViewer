@@ -1,7 +1,7 @@
 import { bootstrapApplication } from '@angular/platform-browser';
 import { AppComponent } from './app/app.component';
 import { inject, isDevMode, provideAppInitializer } from '@angular/core';
-import { provideServiceWorker, SwUpdate } from '@angular/service-worker';
+import { provideServiceWorker } from '@angular/service-worker';
 import { provideHttpClient } from '@angular/common/http';
 
 import { provideTransloco } from '@jsverse/transloco';
@@ -39,9 +39,4 @@ if (!isDevMode()) {
 
 bootstrapApplication(AppComponent, {
   providers
-}).then(appRef => {
-  const updates = appRef.injector.get(SwUpdate, null);
-  updates?.unrecoverable.subscribe(() => {
-    // ignore errors for now
-  });
 });
