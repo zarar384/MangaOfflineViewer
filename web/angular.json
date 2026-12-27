@@ -26,7 +26,12 @@
             "polyfills": "src/polyfills.ts",
             "tsConfig": "tsconfig.app.json",
             "assets": [
-              "src/assets"
+              "src/assets",
+              {
+                "glob": "robots.txt",
+                "input": "src",
+                "output": "/"
+              }
             ],
             "styles": [
               "src/styles.css",
@@ -60,6 +65,11 @@
             "production-gh": {
               "assets": [
                 "src/assets",
+                {
+                  "glob": "robots.txt",
+                  "input": "src",
+                  "output": "/"
+                },
                 { "glob": ".gitattributes", "input": "gh-pages", "output": "/" }
               ],
               "serviceWorker": true,
