@@ -13,9 +13,9 @@
 Minimal • Fully Offline • No Backend Required
 
 <p>
-  <a href="https://zarar384.github.io/MangaOfflineViewer/">Live Demo (GitHub Pages)</a>
+  <a href="https://zarar384.github.io/MangaOfflineViewer/">Launch App (GitHub Pages)</a>
   •
-  <a href="https://manga-offline-viewer.netlify.app/">Live Demo (Netlify)</a>
+  <a href="https://manga-offline-viewer.netlify.app/">Launch App (Netlify)</a>
 </p>
 
 <p>
