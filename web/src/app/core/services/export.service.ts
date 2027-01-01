@@ -16,6 +16,7 @@ import { ExportOutput } from '../../shared/utils/export-output';
 
 type ExportPage = { id: number; chapterId?: number };
 type ExportStructure = { pages: ExportPage[]; chapters: Chapter[] };
+type ExportWriter = Pick<ExportOutput, 'write'>;
 
 const EXPORT_CHUNK_BYTES = 256 * 1024;
 const DATA_URL_HEADER = /^data:([^;]+);base64,/;
@@ -59,15 +60,13 @@ export class ExportService {
         this.exporting = true;
         let output: ExportOutput | undefined;
         try {
-            const structure = await this.getExportStructure(tab);
             output = await ExportOutput.create();
-            if (format === FileFormat.MHTML) await this.exportMHTML(tab, structure, output);
-            else await this.exportArchive(tab, structure, output);
+            await this.writeManga(tab, format, output);
 
-            const name = tab.name.replace(/[^a-zA-Z0-9А-Яа-яЁё]/gi, '_');
+            const { filename, mimeType } = this.getExportFile(tab, format);
             await output.download(
-                `${format === FileFormat.MHTML ? name.toLowerCase() : name}.${format}`,
-                format === FileFormat.MHTML ? 'message/rfc822' : 'application/zip'
+                filename,
+                mimeType
             );
         } catch (error) {
             await output?.abort();
@@ -78,7 +77,23 @@ export class ExportService {
         }
     }
 
-    private async exportMHTML(tab: Tab, structure: ExportStructure, output: ExportOutput): Promise<void> {
+    // Keep content generation independent from downloading so a caller can route
+    // one manga through another sequential writer without changing either format.
+    private async writeManga(tab: Tab, format: FileFormat, output: ExportWriter): Promise<void> {
+        const structure = await this.getExportStructure(tab);
+        if (format === FileFormat.MHTML) await this.exportMHTML(tab, structure, output);
+        else await this.exportArchive(tab, structure, output);
+    }
+
+    private getExportFile(tab: Tab, format: FileFormat): { filename: string; mimeType: string } {
+        const name = tab.name.replace(/[^a-zA-Z0-9А-Яа-яЁё]/gi, '_');
+        return {
+            filename: `${format === FileFormat.MHTML ? name.toLowerCase() : name}.${format}`,
+            mimeType: format === FileFormat.MHTML ? 'message/rfc822' : 'application/zip'
+        };
+    }
+
+    private async exportMHTML(tab: Tab, structure: ExportStructure, output: ExportWriter): Promise<void> {
         const encoder = new TextEncoder();
         const subject = encodeMhtmlSubject(tab.name, encoder);
         await output.write(encoder.encode(
@@ -141,7 +156,7 @@ export class ExportService {
         await output.write(encoder.encode(finalizeQPEncode(qpState)));
     }
 
-    private async exportArchive(tab: Tab, structure: ExportStructure, output: ExportOutput): Promise<void> {
+    private async exportArchive(tab: Tab, structure: ExportStructure, output: ExportWriter): Promise<void> {
         const assetNames = new Map<number, string>();
         // fflate's callback is synchronous. Drain every push before producing the next chunk;
         // an async callback/promise chain here would silently buffer the whole archive again.
