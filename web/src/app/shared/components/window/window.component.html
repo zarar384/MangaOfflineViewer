@@ -1,6 +1,9 @@
 @if(visible){
 <div class="window-backdrop" [class.backdrop-disabled]="!blockBackground">
-  <div class="window" [ngClass]="{ 'collapsed': isCollapsed, 'transparent': isTransparent }" [ngStyle]="styles">
+  <div #window class="window" [ngClass]="{ 'collapsed': isCollapsed, 'transparent': isTransparent }"
+    [ngStyle]="styles" [attr.role]="modal ? 'dialog' : null" [attr.aria-modal]="modal ? 'true' : null"
+    [attr.aria-label]="modal ? title : null" tabindex="-1"
+    [cdkTrapFocus]="modal" [cdkTrapFocusAutoCapture]="modal" (keydown)="onKeydown($event)">
     <div class="window-header">
       <span class="window-title">{{ title }}</span>
       <div class="window-controls">
@@ -11,7 +14,7 @@
         @if(showHide){<button (click)="toggleCollapse()">
           {{ isCollapsed ? '▔' : '_' }}
         </button>}
-        @if(showClose){<button [disabled]="closeDisabled" (click)="onClose()">
+        @if(showClose){<button cdkFocusInitial [disabled]="closeDisabled" (click)="onClose()">
           @if(closeDisabled){
           <div class="molv-spinner small"></div>
           } @else {

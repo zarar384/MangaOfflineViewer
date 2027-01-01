@@ -1,5 +1,5 @@
 import { expect, test } from '../app';
-import { createLibrary, selectButton } from './library';
+import { addLibraryTab, createLibrary, readDeleteGraph, seedDeleteGraph, selectButton } from './library';
 
 test('Toggle a blurred card once per click or key press without revealing it', async ({ page }) => {
   await createLibrary(page, 2, { blurredId: 2 });
@@ -139,4 +139,225 @@ test('Drop a deleted title from the selection when the library refreshes', async
   await expect(page.locator('.card-selection-checkbox')).toBeChecked();
   await selectAll.click();
   await expect(count).toHaveText('23');
+});
+
+test('Confirm selected manga deletion and keep the search snapshot intact', async ({ page }) => {
+  await page.setViewportSize({ width: 640, height: 320 });
+  await createLibrary(page, 13, { blurredId: 13 });
+  await seedDeleteGraph(page, Array.from({ length: 13 }, (_, index) => index + 1));
+  await page.locator(selectButton).click();
+  await page.locator('.selection-mobile-actions select').selectOption({ label: 'Select all' });
+
+  const deleteButton = page.locator('.pagination-actions').getByRole('button', { name: 'Delete', exact: true });
+  await deleteButton.click();
+  const dialog = page.locator('.window');
+  await expect(dialog).toContainText('Selected manga: 13');
+  await expect(dialog).toContainText('1 hidden or blurred manga');
+  await expect(dialog).toContainText('entire library');
+  await expect(page.locator('.manga-home')).toHaveAttribute('inert', '');
+  await expect.poll(() => dialog.evaluate(element =>
+    element.contains(document.activeElement)
+  )).toBe(true);
+  const dialogBox = await dialog.evaluate(element => {
+    const rect = element.getBoundingClientRect();
+    return {
+      top: rect.top,
+      bottom: rect.bottom,
+      closeTop: element.querySelector('.window-controls button')!.getBoundingClientRect().top
+    };
+  });
+  expect(dialogBox.top).toBeGreaterThanOrEqual(0);
+  expect(dialogBox.bottom).toBeLessThanOrEqual(320);
+  expect(dialogBox.closeTop).toBeGreaterThanOrEqual(0);
+
+  // Programmatic focus and a forced pointer event both verify that inert protects
+  // background controls while keyboard focus remains inside the modal.
+  const backgroundCheckbox = page.locator('.card-selection-checkbox').first();
+  await backgroundCheckbox.evaluate(element => element.focus());
+  await expect(backgroundCheckbox).not.toBeFocused();
+  await backgroundCheckbox.click({ force: true });
+  await expect(page.locator('.selection-count strong')).toHaveText('13');
+
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(deleteButton).toBeFocused();
+  await expect(page.locator('.manga-home')).not.toHaveAttribute('inert', '');
+  await expect(page.locator('.selection-count strong')).toHaveText('13');
+  await expect(page.locator('.selection-mode')).toBeVisible();
+
+  await page.locator('molv-search input').fill('Book 12');
+  await expect(page.locator('.card .title')).toHaveText(['Book 12']);
+  await deleteButton.click();
+  await expect(dialog).toContainText('Selected manga: 13');
+
+  // A title inserted after confirmation opens is outside the snapshotted ID set
+  // and must survive even though the original selection covered the whole library.
+  await addLibraryTab(page, 14);
+  await page.evaluate(() => {
+    const originals = {
+      storeGet: IDBObjectStore.prototype.get,
+      storeGetAll: IDBObjectStore.prototype.getAll,
+      storeOpenCursor: IDBObjectStore.prototype.openCursor,
+      indexGet: IDBIndex.prototype.get,
+      indexGetAll: IDBIndex.prototype.getAll,
+      indexOpenCursor: IDBIndex.prototype.openCursor
+    };
+    const countRead = (store: IDBObjectStore) => {
+      if (store.name === 'pages' && store.transaction.mode === 'readwrite') {
+        Reflect.set(window, 'pageValueReads', Number(Reflect.get(window, 'pageValueReads')) + 1);
+      }
+    };
+
+    Reflect.set(window, 'pageValueReads', 0);
+    Object.defineProperty(window, 'restorePageReads', {
+      configurable: true,
+      value: () => {
+        IDBObjectStore.prototype.get = originals.storeGet;
+        IDBObjectStore.prototype.getAll = originals.storeGetAll;
+        IDBObjectStore.prototype.openCursor = originals.storeOpenCursor;
+        IDBIndex.prototype.get = originals.indexGet;
+        IDBIndex.prototype.getAll = originals.indexGetAll;
+        IDBIndex.prototype.openCursor = originals.indexOpenCursor;
+        Reflect.deleteProperty(window, 'restorePageReads');
+      }
+    });
+    // Key cursors are intentionally not instrumented: primaryKeys() must remain
+    // able to enumerate page IDs without materializing image payloads.
+    IDBObjectStore.prototype.get = function (query) {
+      countRead(this);
+      return originals.storeGet.call(this, query);
+    };
+    IDBObjectStore.prototype.getAll = function (...args: Parameters<IDBObjectStore['getAll']>) {
+      countRead(this);
+      return originals.storeGetAll.apply(this, args);
+    };
+    IDBObjectStore.prototype.openCursor = function (...args: Parameters<IDBObjectStore['openCursor']>) {
+      countRead(this);
+      return originals.storeOpenCursor.apply(this, args);
+    };
+    IDBIndex.prototype.get = function (query) {
+      countRead(this.objectStore);
+      return originals.indexGet.call(this, query);
+    };
+    IDBIndex.prototype.getAll = function (...args: Parameters<IDBIndex['getAll']>) {
+      countRead(this.objectStore);
+      return originals.indexGetAll.apply(this, args);
+    };
+    IDBIndex.prototype.openCursor = function (...args: Parameters<IDBIndex['openCursor']>) {
+      countRead(this.objectStore);
+      return originals.indexOpenCursor.apply(this, args);
+    };
+  });
+  await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
+
+  await expect(page.locator('molv-search input')).toHaveValue('Book 12');
+  await expect(page.locator('.selection-mode')).toHaveCount(0);
+  await expect(page.locator('p.library-state')).toContainText('No manga found');
+  expect(await page.evaluate(() => Number(Reflect.get(window, 'pageValueReads')))).toBe(0);
+  await page.evaluate(() => {
+    const restore = Reflect.get(window, 'restorePageReads') as (() => void) | undefined;
+    restore?.();
+  });
+  await expect.poll(() => readDeleteGraph(
+    page,
+    Array.from({ length: 13 }, (_, index) => index + 1)
+  )).toEqual({
+    tabs: 0,
+    pages: 0,
+    bookmarks: 0,
+    chapters: 0,
+    userTabs: 0,
+    readingProgress: 0
+  });
+  await expect.poll(() => readDeleteGraph(page, [14])).toEqual({
+    tabs: 1,
+    pages: 0,
+    bookmarks: 0,
+    chapters: 0,
+    userTabs: 0,
+    readingProgress: 0
+  });
+});
+
+test('Roll back every store after a bulk delete failure and allow retry', async ({ page }) => {
+  await createLibrary(page, 2);
+  await seedDeleteGraph(page, [1, 2]);
+  await page.locator(selectButton).click();
+  await page.locator('.card').first().getByRole('checkbox').click();
+  await page.locator('.pagination-actions').getByRole('button', { name: 'Delete', exact: true }).click();
+  const dialog = page.locator('.window');
+
+  await page.evaluate(() => {
+    const original = IDBObjectStore.prototype.delete;
+    Object.defineProperty(window, 'restoreDeleteFailure', {
+      configurable: true,
+      value: () => {
+        IDBObjectStore.prototype.delete = original;
+        Reflect.deleteProperty(window, 'restoreDeleteFailure');
+      }
+    });
+    IDBObjectStore.prototype.delete = function (query) {
+      const request = original.call(this, query);
+      // Abort at the final store so every earlier delete has executed inside
+      // the transaction before IndexedDB proves the complete rollback.
+      if (this.name === 'readingProgress') {
+        const transaction = this.transaction;
+        request.addEventListener('success', () => transaction.abort(), { once: true });
+      }
+      return request;
+    };
+  });
+
+  await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(dialog.getByRole('alert')).toContainText('Failed to delete manga');
+  await expect(page.locator('.selection-count strong')).toHaveText('1');
+  await expect.poll(() => dialog.evaluate(element =>
+    element.contains(document.activeElement)
+  )).toBe(true);
+  // A failed transaction must recover keyboard control without moving focus to
+  // the destructive action. Escape cancels this attempt and keeps the selection.
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(page.locator('.selection-count strong')).toHaveText('1');
+  await page.locator('.pagination-actions').getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect.poll(() => readDeleteGraph(page, [2])).toEqual({
+    tabs: 1,
+    pages: 1,
+    bookmarks: 1,
+    chapters: 1,
+    userTabs: 1,
+    readingProgress: 1
+  });
+  // The unselected manga graph is never part of the transaction.
+  await expect.poll(() => readDeleteGraph(page, [1])).toEqual({
+    tabs: 1,
+    pages: 1,
+    bookmarks: 1,
+    chapters: 1,
+    userTabs: 1,
+    readingProgress: 1
+  });
+
+  await page.evaluate(() => {
+    const restore = Reflect.get(window, 'restoreDeleteFailure') as (() => void) | undefined;
+    restore?.();
+  });
+  await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(page.locator('.selection-mode')).toHaveCount(0);
+  await expect.poll(() => readDeleteGraph(page, [2])).toEqual({
+    tabs: 0,
+    pages: 0,
+    bookmarks: 0,
+    chapters: 0,
+    userTabs: 0,
+    readingProgress: 0
+  });
+  await expect.poll(() => readDeleteGraph(page, [1])).toEqual({
+    tabs: 1,
+    pages: 1,
+    bookmarks: 1,
+    chapters: 1,
+    userTabs: 1,
+    readingProgress: 1
+  });
 });

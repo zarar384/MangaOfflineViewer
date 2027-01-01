@@ -17,6 +17,7 @@ import { TagsRepository } from '../repositories/tags.repository';
 import { ChaptersRepository } from '../repositories/chapters.repository';
 import { ReadingProgressRepository } from '../repositories/reading-progress.repository';
 import { ImagePipelineService } from '../../features/reader/engine/image-pipeline.service';
+import { StorageInfoService } from './storage-info.service';
 
 const PREVIEW_KEY_PREFIX = 'preview:';
 
@@ -63,6 +64,8 @@ export class TabsService {
 
   private allTabIds = signal<ReadonlySet<number>>(new Set());
   readonly allTabIdsState = this.allTabIds.asReadonly();
+  private blurredTabIds = signal<ReadonlySet<number>>(new Set());
+  readonly blurredTabIdsState = this.blurredTabIds.asReadonly();
 
   private activeTabId = signal<number | null>(null);
   readonly activeTabIdState = this.activeTabId.asReadonly();
@@ -83,7 +86,8 @@ export class TabsService {
     private draftService: MangaDraftService,
     private userTabsRepo: UserTabsRepository,
     private artistsRepo: ArtistsRepository,
-    private tagsRepo: TagsRepository
+    private tagsRepo: TagsRepository,
+    private storageInfo: StorageInfoService
   ) {
     const savedActive = this.uiState.getValue<number>('activeTabId');
     if (savedActive !== null) {
@@ -134,8 +138,25 @@ export class TabsService {
   }
 
   async deleteTab(id: number) {
-    await this.repo.delete(id);
-    await this.refresh();
+    await this.deleteTabs(id);
+  }
+
+  async deleteTabs(ids: number | ReadonlySet<number>): Promise<void> {
+    await this.repo.delete(ids);
+
+    // The transaction is already committed; refresh and storage failures must
+    // not be reported to the user as if the manga records were not deleted.
+    try {
+      await this.refresh();
+    } catch (error) {
+      console.error('Failed to refresh manga library after delete', error);
+    }
+
+    try {
+      await this.storageInfo.refresh();
+    } catch (error) {
+      console.error('Failed to refresh storage usage after delete', error);
+    }
   }
 
   async deleteChapter(chapterId: number) {
@@ -247,11 +268,13 @@ export class TabsService {
       let allTabs = await this.repo.getAll();
       if (!isCurrentRequest()) return;
 
-      const allTabIds = new Set(
-        allTabs
-          .map(tab => tab.id)
-          .filter((id): id is number => id !== undefined)
-      );
+      const allTabIds = new Set<number>();
+      const blurredTabIds = new Set<number>();
+      for (const tab of allTabs) {
+        if (tab.id === undefined) continue;
+        allTabIds.add(tab.id);
+        if (tab.isBlurred === true) blurredTabIds.add(tab.id);
+      }
 
       if (hideBlurredManga) {
         allTabs = allTabs.filter(tab => !tab.isBlurred);
@@ -368,6 +391,7 @@ export class TabsService {
         status: previewData.length ? 'ready' : 'empty'
       });
       this.allTabIds.set(allTabIds);
+      this.blurredTabIds.set(blurredTabIds);
 
       previousTabs.forEach(({ tab, previewOwner }) => this.releasePreview(tab, previewOwner));
       this.url.pruneUnownedByPrefix(PREVIEW_KEY_PREFIX);

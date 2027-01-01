@@ -1,6 +1,6 @@
 .window-backdrop { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(10,13,22,.55); backdrop-filter:blur(6px); z-index:1000; transition:background .18s,backdrop-filter .18s; }
 
-.window { position:absolute; display:flex; flex-direction:column; overflow:hidden; background:#171b2d; border:1px solid #2d3550; border-radius:12px; box-shadow:0 20px 60px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.03); }
+.window { position:absolute; display:flex; flex-direction:column; overflow:hidden; max-width:calc(100vw - 24px); max-height:calc(100dvh - 24px); box-sizing:border-box; background:#171b2d; border:1px solid #2d3550; border-radius:12px; box-shadow:0 20px 60px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.03); }
 
 .window::before { content:""; position:absolute; left:0; right:0; top:0; height:2px; background:linear-gradient(90deg,#ff73b8,#ff9dcf); pointer-events:none; }
 

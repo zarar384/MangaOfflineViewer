@@ -1,16 +1,17 @@
 import { CommonModule } from '@angular/common';
-import { Component, EventEmitter, Input, OnInit, Output } from '@angular/core';
+import { AfterViewChecked, Component, ElementRef, EventEmitter, Input, OnChanges, OnDestroy, OnInit, Output, SimpleChanges, ViewChild } from '@angular/core';
+import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { UiStateService } from '../../../core/services/ui-state.service';
 import { isIOS } from '../../utils/constants';
 
 @Component({
   selector: 'app-window',
-  imports: [CommonModule],
+  imports: [CommonModule, CdkTrapFocus],
   templateUrl: './window.component.html',
   styleUrls: ['./window.component.css'],
   standalone: true
 })
-export class WindowComponent implements OnInit {
+export class WindowComponent implements OnInit, OnChanges, AfterViewChecked, OnDestroy {
   @Input() visible = true;
   @Input() title = 'Window';
   @Input() width = '400px';
@@ -21,10 +22,19 @@ export class WindowComponent implements OnInit {
   @Input() showHide = false;
   @Input() showTransparency = false;
   @Input() blockBackground = true;
+  @Input() modal = false;
+  @Input() returnFocusTo: HTMLElement | null = null;
 
   @Output() close = new EventEmitter<void>();
+  @ViewChild('window') private window?: ElementRef<HTMLElement>;
+  @ViewChild(CdkTrapFocus) private focusTrap?: CdkTrapFocus;
+  private returnFocus: HTMLElement | null = null;
+  private captureFocus = false;
+  private restoreFocus = false;
+  private recoverFocus = false;
+  private inertedElements: HTMLElement[] = [];
 
-  constructor(private uiState: UiStateService) { }
+  constructor(private uiState: UiStateService, private host: ElementRef<HTMLElement>) { }
   ngOnInit() {
     // only restore collapsed state if showHide is true
     this.isCollapsed = this.showHide ? this.uiState.getValue<boolean>('windowSettingCollapsed') ?? false : false;
@@ -32,7 +42,61 @@ export class WindowComponent implements OnInit {
 
   }
 
-  onClose() { this.close.emit(); }
+  ngOnChanges(changes: SimpleChanges): void {
+    const visibility = changes['visible'];
+    if (visibility?.currentValue && this.modal) {
+      this.blockPage();
+      this.returnFocus = this.returnFocusTo ?? (
+        document.activeElement instanceof HTMLElement
+          ? document.activeElement
+          : null
+      );
+      this.captureFocus = true;
+    } else if (visibility && !visibility.currentValue && visibility.previousValue && this.modal) {
+      this.releasePage();
+      this.restoreFocus = true;
+    }
+
+    const closeDisabled = changes['closeDisabled'];
+    if (this.modal && this.visible &&
+        closeDisabled?.previousValue === true &&
+        closeDisabled.currentValue === false) {
+      this.recoverFocus = true;
+    }
+  }
+
+  ngAfterViewChecked(): void {
+    if (this.captureFocus && this.focusTrap) {
+      this.captureFocus = false;
+      void this.focusTrap.focusTrap.focusInitialElementWhenReady();
+    }
+    if (this.recoverFocus && this.window) {
+      this.recoverFocus = false;
+      if (!this.window.nativeElement.contains(document.activeElement)) {
+        void this.focusTrap?.focusTrap.focusInitialElementWhenReady();
+      }
+    }
+    if (this.restoreFocus) {
+      this.restoreFocus = false;
+      if (this.returnFocus?.isConnected) this.returnFocus.focus();
+      this.returnFocus = null;
+    }
+  }
+
+  ngOnDestroy(): void {
+    this.releasePage();
+  }
+
+  onClose() {
+    if (!this.closeDisabled) this.close.emit();
+  }
+
+  onKeydown(event: KeyboardEvent): void {
+    if (this.modal && event.key === 'Escape') {
+      event.preventDefault();
+      this.onClose();
+    }
+  }
 
   isCollapsed = false;
   isTransparent = false;
@@ -78,5 +142,24 @@ export class WindowComponent implements OnInit {
     this.uiState.saveState({
       windowSettingTransparent: this.isTransparent
     });
+  }
+
+  private blockPage(): void {
+    if (this.inertedElements.length) return;
+
+    let branch: HTMLElement = this.host.nativeElement;
+    while (branch.parentElement && branch !== document.body) {
+      for (const sibling of branch.parentElement.children) {
+        if (!(sibling instanceof HTMLElement) || sibling === branch || sibling.hasAttribute('inert')) continue;
+        sibling.setAttribute('inert', '');
+        this.inertedElements.push(sibling);
+      }
+      branch = branch.parentElement;
+    }
+  }
+
+  private releasePage(): void {
+    this.inertedElements.forEach(element => element.removeAttribute('inert'));
+    this.inertedElements = [];
   }
 }

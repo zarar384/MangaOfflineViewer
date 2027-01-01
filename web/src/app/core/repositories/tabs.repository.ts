@@ -59,14 +59,20 @@ export class TabsRepository {
     return id as number;
   }
 
-  async delete(id: number): Promise<void> {
+  async delete(idOrIds: number | ReadonlySet<number> | readonly number[]): Promise<void> {
+    const ids = typeof idOrIds === 'number'
+      ? [idOrIds]
+      : [...new Set(idOrIds)].filter(id => Number.isInteger(id));
+    if (!ids.length) return;
+
     await db.transaction('rw', [db.tabs, db.pages, db.bookmarks, db.chapters, db.userTabs, db.readingProgress], async () => {
-      await db.tabs.delete(id);
-      await db.pages.where('tabId').equals(id).delete();
-      await db.bookmarks.where('tabId').equals(id).delete();
-      await db.chapters.where('tabId').equals(id).delete();
-      await db.userTabs.where('tabId').equals(id).delete();
-      await db.readingProgress.delete(id);
+      await db.tabs.bulkDelete(ids);
+      const pageIds = await db.pages.where('tabId').anyOf(ids).primaryKeys();
+      await db.pages.bulkDelete(pageIds);
+      await db.bookmarks.where('tabId').anyOf(ids).delete();
+      await db.chapters.where('tabId').anyOf(ids).delete();
+      await db.userTabs.where('tabId').anyOf(ids).delete();
+      await db.readingProgress.bulkDelete(ids);
     });
   }
 

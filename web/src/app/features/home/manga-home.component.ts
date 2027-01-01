@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Output, computed, effect, signal } from '@angular/core';
+import { Component, ElementRef, EventEmitter, Output, ViewChild, computed, effect, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MolvPaginationComponent } from '../../shared/components/molv-pagination/molv-pagination.component';
 import { TabsService } from '../../core/services/tabs.service';
@@ -11,6 +11,8 @@ import { SearchToken } from 'src/app/shared/models/search-token.model';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { MolvLoaderComponent } from '../../shared/components/molv-loader/molv-loader.component';
 import { MolvModule } from '../../shared/components/molv-module.component';
+import { WindowComponent } from '../../shared/components/window/window.component';
+import { LoadingService } from '../../core/services/loading.service';
 
 @Component({
   selector: 'app-manga-home',
@@ -25,12 +27,14 @@ import { MolvModule } from '../../shared/components/molv-module.component';
     MolvSearchComponent,
     TranslocoPipe,
     MolvLoaderComponent,
-    MolvModule
+    MolvModule,
+    WindowComponent
   ]
 })
 export class MangaHomeComponent {
 
   @Output() mangaSelected = new EventEmitter<number | null>();
+  @ViewChild('deleteButton') deleteButton?: ElementRef<HTMLButtonElement>;
 
   readonly page;
   readonly perPage;
@@ -39,10 +43,31 @@ export class MangaHomeComponent {
   tab: Tab | null = null;
   readonly selectionMode = signal(false);
   readonly selectedIds = signal<ReadonlySet<number>>(new Set());
+  readonly deleteDialogIds = signal<ReadonlySet<number> | null>(null);
+  readonly showDeleteWindow = computed(() => this.deleteDialogIds() !== null);
+  readonly isDeleting = signal(false);
+  readonly deleteError = signal<string | null>(null);
+  readonly deleteBlurredCount = computed(() => {
+    const blurredIds = this.tabsService.blurredTabIdsState();
+    let count = 0;
+    for (const id of this.deleteDialogIds() ?? []) {
+      if (blurredIds.has(id)) count++;
+    }
+    return count;
+  });
+  readonly deletesEntireLibrary = computed(() => {
+    const allIds = this.tabsService.allTabIdsState();
+    const selected = this.deleteDialogIds();
+    return selected !== null &&
+      selected.size > 0 &&
+      selected.size === allIds.size &&
+      [...selected].every(id => allIds.has(id));
+  });
 
   constructor(
     private uiState: UiStateService,
-    public tabsService: TabsService
+    public tabsService: TabsService,
+    private loading: LoadingService
   ) { 
     this.page = computed(() => this.tabsService.libraryState().page);
     this.perPage = computed(() => this.tabsService.libraryState().perPage);
@@ -95,6 +120,47 @@ export class MangaHomeComponent {
 
   clearSelection(): void {
     this.selectedIds.set(new Set());
+  }
+
+  openDeleteWindow(): void {
+    if (this.isDeleting() || !this.selectedIds().size) return;
+
+    this.deleteDialogIds.set(new Set(this.selectedIds()));
+    this.deleteError.set(null);
+  }
+
+  closeDeleteWindow(): void {
+    if (this.isDeleting()) return;
+
+    this.resetDeleteWindow();
+  }
+
+  async confirmDelete(): Promise<void> {
+    const confirmedIds = this.deleteDialogIds();
+    if (this.isDeleting() || !confirmedIds) return;
+
+    // Set the guard before the first await so rapid confirmation cannot start
+    // a second transaction for the same snapshot.
+    this.isDeleting.set(true);
+    this.deleteError.set(null);
+    this.loading.show();
+
+    try {
+      await this.tabsService.deleteTabs(confirmedIds);
+      this.resetDeleteWindow();
+      this.exitSelectionMode();
+    } catch (error) {
+      console.error('Failed to delete selected manga', error);
+      this.deleteError.set('errors.deleteFailed');
+    } finally {
+      this.isDeleting.set(false);
+      this.loading.hide();
+    }
+  }
+
+  private resetDeleteWindow(): void {
+    this.deleteDialogIds.set(null);
+    this.deleteError.set(null);
   }
 
   onSelectionAction(value: string | null): void {

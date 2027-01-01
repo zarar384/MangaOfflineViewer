@@ -6,7 +6,6 @@ import { Tab } from '../../../core/models/tab.model';
 import { LoadingService } from '../../../core/services/loading.service';
 import { TabsService } from '../../../core/services/tabs.service';
 import { ViewMod } from 'src/app/shared/enums/viewmod.enum';
-import { StorageInfoService } from 'src/app/core/services/storage-info.service';
 
 @Component({
   selector: 'tabs',
@@ -19,7 +18,6 @@ export class TabsComponent {
 
   private tabsService = inject(TabsService);
   private loading = inject(LoadingService);
-  private storageInfo = inject(StorageInfoService);
   private uiState = inject(UiStateService);
 
   // temporary reveal; never persisted
@@ -114,7 +112,6 @@ export class TabsComponent {
     try {
       this.loading.show();
       await this.tabsService.deleteTab(id);
-      await this.storageInfo.refresh();
     } finally {
       this.loading.hide();
     }
