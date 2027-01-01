@@ -19,7 +19,12 @@ import { ArtistsRepository } from '../repositories/artist.repository';
 import { TagsRepository } from '../repositories/tags.repository';
 import { ReadingProgressRepository } from '../repositories/reading-progress.repository';
 import { BookmarksRepository } from '../repositories/bookmark.repository';
-import { LibraryBackupMangaMetadata } from '../../shared/models/library-backup-metadata';
+import {
+    createLibraryBackupMetadata,
+    LibraryBackupMangaMetadata
+} from '../../shared/models/library-backup-metadata';
+import { TabsRepository } from '../repositories/tabs.repository';
+import { Zip64Writer } from '../../shared/utils/zip64-writer';
 
 type ExportPage = { id: number; chapterId?: number };
 type ExportStructure = { pages: ExportPage[]; chapters: Chapter[] };
@@ -55,34 +60,58 @@ export class ExportService {
         private artistsRepo: ArtistsRepository,
         private tagsRepo: TagsRepository,
         private progressRepo: ReadingProgressRepository,
-        private bookmarksRepo: BookmarksRepository
+        private bookmarksRepo: BookmarksRepository,
+        private tabsRepo: TabsRepository
     ) { }
 
     async exportManga(tab: Tab | null, format: FileFormat): Promise<void> {
         if (!tab) return;
-        if (this.exporting) throw new Error('An export is already in progress.');
-        if (![FileFormat.MHTML, FileFormat.ZIP, FileFormat.CBZ].includes(format)) {
-            throw new Error(`Unsupported export format: ${format}`);
-        }
-        this.exporting = true;
-        let output: ExportOutput | undefined;
-        try {
-            output = await ExportOutput.create();
+        await this.runExport(format, async output => {
             const structure = await this.getExportStructure(tab);
             await this.writeManga(tab, format, output, structure);
+            return this.getExportFile(tab, format);
+        });
+    }
 
-            const { filename, mimeType } = this.getExportFile(tab, format);
-            await output.download(
-                filename,
-                mimeType
+    async exportLibraryBackup(selectedIds: ReadonlySet<number>, format: FileFormat): Promise<void> {
+        // Capture the selection before the first asynchronous operation.
+        // Changes in the library must not affect the current backup.
+        const ids = [...selectedIds];
+        if (!ids.length) return;
+
+        await this.runExport(format, async output => {
+            const archive = new Zip64Writer(output);
+            const mangas: LibraryBackupMangaMetadata[] = [];
+            const usedFiles = new Set<string>();
+
+            // Write one manga at a time to keep memory usage independent
+            // of the number of selected titles.
+            for (const id of ids) {
+                const tab = await this.tabsRepo.get(id);
+                if (!tab) {
+                    throw new Error(`Cannot create library backup: selected manga ${id} no longer exists.`);
+                }
+
+                const { filename } = this.getExportFile(tab, format);
+                const file = this.getUniqueExportFile(filename, usedFiles);
+                usedFiles.add(file.toLowerCase());
+                const metadata = await archive.addFile(
+                    file,
+                    entry => this.writeLibraryBackupManga(tab, format, entry, file)
+                );
+                mangas.push(metadata);
+            }
+
+            // Write the manifest last. Only successfully exported manga
+            // can be referenced by the backup metadata.
+            const metadata = createLibraryBackupMetadata(format, mangas);
+            await archive.addFile('.molv/library.json', entry =>
+                this.writeUtf8Chunks(JSON.stringify(metadata), chunk => entry.write(chunk))
             );
-        } catch (error) {
-            await output?.abort();
-            // Let callers handle failure; never report a failed/truncated download as success.
-            throw error;
-        } finally {
-            this.exporting = false;
-        }
+            await archive.finish();
+
+            return { filename: 'MangaOfflineViewer_backup.zip', mimeType: 'application/zip' };
+        });
     }
 
     // Keep content generation independent from downloading so a caller can route
@@ -175,6 +204,62 @@ export class ExportService {
             filename: `${format === FileFormat.MHTML ? name.toLowerCase() : name}.${format}`,
             mimeType: format === FileFormat.MHTML ? 'message/rfc822' : 'application/zip'
         };
+    }
+
+    private async runExport(
+        format: FileFormat,
+        create: (output: ExportOutput) => Promise<{ filename: string; mimeType: string }>
+    ): Promise<void> {
+        if (this.exporting) throw new Error('An export is already in progress.');
+        if (![FileFormat.MHTML, FileFormat.ZIP, FileFormat.CBZ].includes(format)) {
+            throw new Error(`Unsupported export format: ${format}`);
+        }
+
+        this.exporting = true;
+        let output: ExportOutput | undefined;
+        try {
+            output = await ExportOutput.create();
+            const download = await create(output);
+            await output.download(download.filename, download.mimeType);
+        } catch (error) {
+            try {
+                await output?.abort();
+            } catch (abortError) {
+                console.warn('Export cleanup failed:', abortError);
+            }
+            // Let callers handle failure; never report a failed/truncated download as success.
+            throw error;
+        } finally {
+            this.exporting = false;
+        }
+    }
+
+    private getUniqueExportFile(filename: string, usedFiles: ReadonlySet<string>): string {
+        if (!usedFiles.has(filename.toLowerCase())) return filename;
+
+        const extensionOffset = filename.lastIndexOf('.');
+        const stem = extensionOffset > 0 ? filename.slice(0, extensionOffset) : filename;
+        const extension = extensionOffset > 0 ? filename.slice(extensionOffset) : '';
+        for (let suffix = 2; ; suffix++) {
+            // Store the final entry name so Restore can find the correct
+            // file even when several manga share the same title.
+            const candidate = `${stem}_${suffix}${extension}`;
+            if (!usedFiles.has(candidate.toLowerCase())) return candidate;
+        }
+    }
+
+    private async writeUtf8Chunks(
+        text: string,
+        write: (chunk: Uint8Array<ArrayBuffer>) => Promise<void>
+    ): Promise<void> {
+        const encoder = new TextEncoder();
+        // Preserve surrogate pairs while keeping metadata work bounded by chunk size.
+        for (let offset = 0; offset < text.length;) {
+            let end = Math.min(offset + EXPORT_CHUNK_BYTES, text.length);
+            if (end < text.length && /[\uD800-\uDBFF]/.test(text[end - 1])) end--;
+            await write(encoder.encode(text.slice(offset, end)));
+            offset = end;
+        }
     }
 
     private getExportPageSource(
@@ -340,15 +425,10 @@ export class ExportService {
                 const entry = new ZipDeflate('.molv/manga-structure.json');
                 add(entry);
                 const json = JSON.stringify(metadata);
-                const encoder = new TextEncoder();
-                // Preserve surrogate pairs while bounding metadata compression work, too.
-                for (let offset = 0; offset < json.length;) {
-                    let end = Math.min(offset + EXPORT_CHUNK_BYTES, json.length);
-                    if (end < json.length && /[\uD800-\uDBFF]/.test(json[end - 1])) end--;
-                    entry.push(encoder.encode(json.slice(offset, end)), false);
+                await this.writeUtf8Chunks(json, async chunk => {
+                    entry.push(chunk, false);
                     await drain();
-                    offset = end;
-                }
+                });
                 entry.push(new Uint8Array(0), true);
                 await drain();
             }
