@@ -1,7 +1,7 @@
 import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges, computed, input, signal } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { TabsService } from '../../../core/services/tabs.service';
-import { ExportService } from '../../../core/services/export.service';
+import { ExportService, LIBRARY_BACKUP_FILENAME } from '../../../core/services/export.service';
 import { LoadingService } from '../../../core/services/loading.service';
 import { UiStateService } from '../../../core/services/ui-state.service';
 import { FILE_FORMAT_OPTIONS, FileFormat } from '../../../shared/enums/file-format';
@@ -9,6 +9,17 @@ import { MolvModule } from '../../../shared/components/molv-module.component';
 import { WindowComponent } from '../../../shared/components/window/window.component';
 
 export type BulkAction = 'delete' | 'save';
+type BulkOperationResult = 'completed' | 'cancelled';
+type SaveFilePickerOptions = {
+  suggestedName: string;
+  types: {
+    description: string;
+    accept: Record<string, string[]>;
+  }[];
+};
+type SaveFilePickerWindow = Window & {
+  showSaveFilePicker: (options: SaveFilePickerOptions) => Promise<FileSystemFileHandle>;
+};
 
 @Component({
   selector: 'bulk-action-window',
@@ -74,22 +85,42 @@ export class BulkActionWindowComponent implements OnChanges {
   }
 
   async confirmDelete(): Promise<void> {
-    await this.runBulkOperation('delete', 'errors.deleteFailed', ids =>
-      this.tabsService.deleteTabs(ids)
-    );
+    await this.runBulkOperation('delete', 'errors.deleteFailed', async ids => {
+      await this.tabsService.deleteTabs(ids);
+      return 'completed';
+    });
   }
 
   async confirmSaveZip(): Promise<void> {
     const format = this.backupFormat();
-    await this.runBulkOperation('save', 'errors.exportFailed', ids =>
-      this.exportService.exportLibraryBackup(ids, format)
-    );
+    await this.runBulkOperation('save', 'errors.exportFailed', async ids => {
+      const pickerWindow = window as Partial<SaveFilePickerWindow>;
+      let handle: FileSystemFileHandle | undefined;
+      if (typeof pickerWindow.showSaveFilePicker === 'function') {
+        try {
+          // Invoke the picker from the click's synchronous path to preserve user activation.
+          handle = await pickerWindow.showSaveFilePicker({
+            suggestedName: LIBRARY_BACKUP_FILENAME,
+            types: [{
+              description: 'ZIP archive',
+              accept: { 'application/zip': ['.zip'] }
+            }]
+          });
+        } catch (error) {
+          if (error instanceof DOMException && error.name === 'AbortError') return 'cancelled';
+          throw error;
+        }
+      }
+
+      await this.exportService.exportLibraryBackup(ids, format, handle);
+      return 'completed';
+    });
   }
 
   private async runBulkOperation(
     action: BulkAction,
     errorKey: string,
-    operation: (ids: ReadonlySet<number>) => Promise<void>
+    operation: (ids: ReadonlySet<number>) => Promise<BulkOperationResult>
   ): Promise<void> {
     const selectedIds = this.selectedIds();
     if (this.action() !== action || this.isBulkOperationActive() || !selectedIds?.size) return;
@@ -102,9 +133,11 @@ export class BulkActionWindowComponent implements OnChanges {
     let succeeded = false;
 
     try {
-      await operation(selectedIds);
-      this.operationFinished.emit(action);
-      succeeded = true;
+      const result = await operation(selectedIds);
+      if (result === 'completed') {
+        this.operationFinished.emit(action);
+        succeeded = true;
+      }
     } catch (error) {
       console.error(`Failed to ${action} selected manga`, error);
       this.bulkError.set(errorKey);

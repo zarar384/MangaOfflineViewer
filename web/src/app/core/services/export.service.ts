@@ -31,6 +31,7 @@ type ExportStructure = { pages: ExportPage[]; chapters: Chapter[] };
 
 const EXPORT_CHUNK_BYTES = 256 * 1024;
 const DATA_URL_HEADER = /^data:([^;]+);base64,/;
+export const LIBRARY_BACKUP_FILENAME = 'MangaOfflineViewer_backup.zip';
 
 function encodeMhtmlSubject(name: string, encoder: TextEncoder): string {
     const subject = name.replace(/[\x00-\x1f\x7f]+/g, ' ');
@@ -73,7 +74,11 @@ export class ExportService {
         });
     }
 
-    async exportLibraryBackup(selectedIds: ReadonlySet<number>, format: FileFormat): Promise<void> {
+    async exportLibraryBackup(
+        selectedIds: ReadonlySet<number>,
+        format: FileFormat,
+        handle?: FileSystemFileHandle
+    ): Promise<void> {
         // Capture the selection before the first asynchronous operation.
         // Changes in the library must not affect the current backup.
         const ids = [...selectedIds];
@@ -110,8 +115,8 @@ export class ExportService {
             );
             await archive.finish();
 
-            return { filename: 'MangaOfflineViewer_backup.zip', mimeType: 'application/zip' };
-        });
+            return { filename: LIBRARY_BACKUP_FILENAME, mimeType: 'application/zip' };
+        }, handle);
     }
 
     // Keep content generation independent from downloading so a caller can route
@@ -208,7 +213,8 @@ export class ExportService {
 
     private async runExport(
         format: FileFormat,
-        create: (output: ExportOutput) => Promise<{ filename: string; mimeType: string }>
+        create: (output: ExportOutput) => Promise<{ filename: string; mimeType: string }>,
+        handle?: FileSystemFileHandle
     ): Promise<void> {
         if (this.exporting) throw new Error('An export is already in progress.');
         if (![FileFormat.MHTML, FileFormat.ZIP, FileFormat.CBZ].includes(format)) {
@@ -218,7 +224,7 @@ export class ExportService {
         this.exporting = true;
         let output: ExportOutput | undefined;
         try {
-            output = await ExportOutput.create();
+            output = await ExportOutput.create(handle);
             const download = await create(output);
             await output.download(download.filename, download.mimeType);
         } catch (error) {

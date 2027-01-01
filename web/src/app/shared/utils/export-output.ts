@@ -11,11 +11,17 @@ export class ExportOutput {
     private directory?: FileSystemDirectoryHandle;
     private handle?: FileSystemFileHandle;
     private temporaryName?: string;
+    private writable?: FileSystemWritableFileStream;
     private parts: Blob[] = [];
     private lastYield = performance.now();
 
-    static async create(): Promise<ExportOutput> {
+    static async create(fileHandle?: FileSystemFileHandle): Promise<ExportOutput> {
         const output = new ExportOutput();
+        if (fileHandle) {
+            // Open the selected file only after export validation has completed.
+            output.writable = await fileHandle.createWritable();
+            return output;
+        }
         if (typeof Worker === 'undefined' || !navigator.storage?.getDirectory) return output;
 
         try {
@@ -44,7 +50,10 @@ export class ExportOutput {
 
     async write(chunk: Uint8Array<ArrayBuffer>): Promise<void> {
         if (!chunk.length) return;
-        if (this.worker) {
+        if (this.writable) {
+            // Await every direct file write so the stream retains backpressure.
+            await this.writable.write(chunk);
+        } else if (this.worker) {
             // Do not transfer fflate's buffers: its compressor may still own them.
             await this.request({ type: 'write', chunk });
         } else {
@@ -60,6 +69,11 @@ export class ExportOutput {
     }
 
     async download(filename: string, mimeType: string): Promise<void> {
+        if (this.writable) {
+            await this.writable.close();
+            this.writable = undefined;
+            return;
+        }
         if (this.worker && this.handle) {
             await this.request({ type: 'close' });
             this.worker.terminate();
@@ -83,6 +97,12 @@ export class ExportOutput {
     }
 
     async abort(): Promise<void> {
+        if (this.writable) {
+            const writable = this.writable;
+            this.writable = undefined;
+            await writable.abort();
+            return;
+        }
         // Termination alone releases an OPFS lock asynchronously; deleting immediately can
         // fail with NoModificationAllowedError and leak the temporary file until the next day.
         if (this.worker && !this.workerFailed) {

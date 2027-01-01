@@ -132,6 +132,14 @@ version: MANGA_STRUCTURE_METADATA_VERSION
 
 Общее для MHTML и ZIP/CBZ - [export-output.ts](../../../shared/utils/export-output.ts).
 
+Для массового ZIP-бэкапа при наличии `showSaveFilePicker` выбранный
+`FileSystemFileHandle` передаётся в `ExportOutput`. После проверок экспорта
+`ExportOutput.create()` открывает поток через `createWritable()`. В этой ветке
+промежуточный OPFS/Blob-архив не создаётся: каждый chunk последовательно
+пишется в пользовательский файл, а `close()` выполняется только после
+успешного завершения ZIP64. При ошибке открытый поток отменяется через
+`abort()`. Если picker API недоступен, сохраняется описанный ниже fallback.
+
 ```txt
 ExportOutput.create()
 OPFS + Worker доступны -> временный файл в molv-export-temp
