@@ -78,6 +78,7 @@
     "selectionControls": "Selection controls",
     "exitSelection": "Exit selection mode",
     "saveZip": "Save ZIP",
+    "backupFileFormat": "Format of files inside the archive",
     "selectManga": "Select {{name}}",
     "uploadSingleChapter": "Upload Single Chapter",
     "uploadMultipleChapters": "Upload Multiple Chapters",

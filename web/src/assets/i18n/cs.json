@@ -78,6 +78,7 @@
     "selectionControls": "Ovládání výběru",
     "exitSelection": "Opustit režim výběru",
     "saveZip": "Uložit ZIP",
+    "backupFileFormat": "Formát souborů uvnitř archivu",
     "selectManga": "Vybrat {{name}}",
     "uploadSingleChapter": "Nahrát jedinou kapitolu",
     "uploadMultipleChapters": "Nahrát více kapitol",

@@ -1,0 +1,30 @@
+.bulk-confirmation { display:flex; flex-direction:column; min-height:100%; color:#d6dcef; }
+.bulk-confirmation p { margin:0 0 16px; line-height:1.45; }
+.delete-count { font-size:1.05em; font-weight:600; }
+.backup-format { display:flex; flex-direction:column; gap:8px; margin-bottom:16px; }
+.delete-warning { color:#ffc35b; }
+.delete-entire-warning { color:#ff8f9e; font-weight:600; }
+.delete-error { color:#ff5b70; }
+.delete-confirmation-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-top:auto; padding-top:8px; }
+.delete-confirmation-actions .molv-btn { width:100%; min-width:0; }
+
+@media (max-width:600px) {
+  .bulk-confirmation p { margin-bottom:12px; }
+  .backup-format { margin-bottom:12px; }
+}
+
+@media (max-height:520px) {
+  .save-confirmation { min-height:0; }
+  .save-confirmation .delete-count,
+  .save-confirmation p { margin-bottom:8px; line-height:1.25; }
+  .save-confirmation .backup-format { display:grid; grid-template-columns:minmax(0,1fr) minmax(150px,45%); align-items:center; gap:10px; margin-bottom:8px; }
+  .save-confirmation .backup-format-label { min-width:0; }
+  .save-confirmation .delete-confirmation-actions { padding-top:4px; }
+}
+
+@media (max-height:360px) and (orientation:landscape) {
+  .save-confirmation .delete-count,
+  .save-confirmation p { margin-bottom:4px; }
+  .save-confirmation .backup-format { margin-bottom:4px; }
+  .save-confirmation .delete-confirmation-actions { padding-top:0; }
+}

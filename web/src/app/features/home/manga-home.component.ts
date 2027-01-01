@@ -11,8 +11,7 @@ import { SearchToken } from 'src/app/shared/models/search-token.model';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { MolvLoaderComponent } from '../../shared/components/molv-loader/molv-loader.component';
 import { MolvModule } from '../../shared/components/molv-module.component';
-import { WindowComponent } from '../../shared/components/window/window.component';
-import { LoadingService } from '../../core/services/loading.service';
+import { BulkActionWindowComponent, type BulkAction } from '../windows/bulk-action-window/bulk-action-window.component';
 
 @Component({
   selector: 'app-manga-home',
@@ -28,13 +27,14 @@ import { LoadingService } from '../../core/services/loading.service';
     TranslocoPipe,
     MolvLoaderComponent,
     MolvModule,
-    WindowComponent
+    BulkActionWindowComponent
   ]
 })
 export class MangaHomeComponent {
 
   @Output() mangaSelected = new EventEmitter<number | null>();
   @ViewChild('deleteButton') deleteButton?: ElementRef<HTMLButtonElement>;
+  @ViewChild('saveZipButton') saveZipButton?: ElementRef<HTMLButtonElement>;
 
   readonly page;
   readonly perPage;
@@ -43,32 +43,14 @@ export class MangaHomeComponent {
   tab: Tab | null = null;
   readonly selectionMode = signal(false);
   readonly selectedIds = signal<ReadonlySet<number>>(new Set());
-  readonly deleteDialogIds = signal<ReadonlySet<number> | null>(null);
-  readonly showDeleteWindow = computed(() => this.deleteDialogIds() !== null);
-  readonly isDeleting = signal(false);
-  readonly deleteError = signal<string | null>(null);
-  readonly deleteBlurredCount = computed(() => {
-    const blurredIds = this.tabsService.blurredTabIdsState();
-    let count = 0;
-    for (const id of this.deleteDialogIds() ?? []) {
-      if (blurredIds.has(id)) count++;
-    }
-    return count;
-  });
-  readonly deletesEntireLibrary = computed(() => {
-    const allIds = this.tabsService.allTabIdsState();
-    const selected = this.deleteDialogIds();
-    return selected !== null &&
-      selected.size > 0 &&
-      selected.size === allIds.size &&
-      [...selected].every(id => allIds.has(id));
-  });
+  readonly bulkAction = signal<BulkAction | null>(null);
+  readonly bulkDialogIds = signal<ReadonlySet<number> | null>(null);
+  readonly showBulkWindow = computed(() => this.bulkAction() !== null);
 
   constructor(
     private uiState: UiStateService,
-    public tabsService: TabsService,
-    private loading: LoadingService
-  ) { 
+    public tabsService: TabsService
+  ) {
     this.page = computed(() => this.tabsService.libraryState().page);
     this.perPage = computed(() => this.tabsService.libraryState().perPage);
 
@@ -122,45 +104,29 @@ export class MangaHomeComponent {
     this.selectedIds.set(new Set());
   }
 
-  openDeleteWindow(): void {
-    if (this.isDeleting() || !this.selectedIds().size) return;
-
-    this.deleteDialogIds.set(new Set(this.selectedIds()));
-    this.deleteError.set(null);
+  get bulkReturnFocus(): HTMLElement | null {
+    return this.bulkAction() === 'delete'
+      ? this.deleteButton?.nativeElement ?? null
+      : this.saveZipButton?.nativeElement ?? null;
   }
 
-  closeDeleteWindow(): void {
-    if (this.isDeleting()) return;
+  openBulkWindow(action: BulkAction): void {
+    if (!this.selectedIds().size) return;
 
-    this.resetDeleteWindow();
+    // Keep the confirmed selection stable while the dialog is open.
+    this.bulkDialogIds.set(new Set(this.selectedIds()));
+    this.bulkAction.set(action);
   }
 
-  async confirmDelete(): Promise<void> {
-    const confirmedIds = this.deleteDialogIds();
-    if (this.isDeleting() || !confirmedIds) return;
-
-    // Set the guard before the first await so rapid confirmation cannot start
-    // a second transaction for the same snapshot.
-    this.isDeleting.set(true);
-    this.deleteError.set(null);
-    this.loading.show();
-
-    try {
-      await this.tabsService.deleteTabs(confirmedIds);
-      this.resetDeleteWindow();
-      this.exitSelectionMode();
-    } catch (error) {
-      console.error('Failed to delete selected manga', error);
-      this.deleteError.set('errors.deleteFailed');
-    } finally {
-      this.isDeleting.set(false);
-      this.loading.hide();
-    }
+  onBulkWindowClose(): void {
+    this.bulkAction.set(null);
+    this.bulkDialogIds.set(null);
   }
 
-  private resetDeleteWindow(): void {
-    this.deleteDialogIds.set(null);
-    this.deleteError.set(null);
+  onBulkOperationFinished(action: BulkAction): void {
+    // Keep the selection after export so the same titles
+    // can be deleted without selecting them again.
+    if (action === 'delete') this.exitSelectionMode();
   }
 
   onSelectionAction(value: string | null): void {

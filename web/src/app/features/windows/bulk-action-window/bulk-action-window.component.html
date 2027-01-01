@@ -1,0 +1,71 @@
+<app-window
+  [visible]="isVisible"
+  [modal]="true"
+  [returnFocusTo]="returnFocusTo"
+  [title]="(action() === 'save' ? 'saveZip' : 'deleteManga') | transloco"
+  [width]="'460px'"
+  [height]="action() === 'save' ? '380px' : '340px'"
+  [showClose]="true"
+  [closeDisabled]="isBulkOperationActive()"
+  [showHide]="false"
+  [blockBackground]="true"
+  [showTransparency]="false"
+  (close)="onWindowClose()">
+  <div class="bulk-confirmation"
+    [class.save-confirmation]="action() === 'save'">
+    <p class="delete-count">
+      {{ 'deleteSelectedCount' | transloco: { count: selectedIds()?.size ?? 0 } }}
+    </p>
+
+    @if (action() === 'delete') {
+    <p>{{ 'deleteIrreversible' | transloco }}</p>
+    }
+    @else {
+    <label class="backup-format">
+      <span class="backup-format-label">{{ 'backupFileFormat' | transloco }}</span>
+      <molv-dropdown
+        [value]="backupFormat()"
+        [options]="fileFormatOptions"
+        [disabled]="isBulkOperationActive()"
+        (valueChange)="backupFormat.set($event)">
+      </molv-dropdown>
+    </label>
+    }
+
+    @if (bulkBlurredCount()) {
+    <p class="delete-warning">
+      {{ 'deleteBlurredCount' | transloco: { count: bulkBlurredCount() } }}
+    </p>
+    }
+
+    @if (deletesEntireLibrary()) {
+    <p class="delete-warning delete-entire-warning">
+      {{ 'deleteEntireLibrary' | transloco }}
+    </p>
+    }
+
+    @if (bulkError()) {
+    <p class="delete-error" role="alert">{{ bulkError()! | transloco }}</p>
+    }
+
+    <div class="delete-confirmation-actions">
+      <button type="button" class="molv-btn"
+        [disabled]="isBulkOperationActive()"
+        (click)="onWindowClose()">{{ 'cancel' | transloco }}</button>
+      @if (action() === 'delete') {
+        <button type="button" class="molv-btn molv-btn-red"
+          [disabled]="isBulkOperationActive()"
+          (click)="confirmDelete()">
+          {{ (isBulkOperationActive() ? 'deleting' : 'delete') | transloco }}
+        </button>
+      }
+      @else {
+        <button type="button" class="molv-btn molv-btn-pink"
+          [disabled]="isBulkOperationActive()"
+          (click)="confirmSaveZip()">
+          {{ (isBulkOperationActive() ? 'exporting' : 'saveZip') | transloco }}
+        </button>
+      }
+    </div>
+  </div>
+</app-window>

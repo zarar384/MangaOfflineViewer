@@ -78,6 +78,7 @@
     "selectionControls": "Управление выбором",
     "exitSelection": "Выйти из режима выбора",
     "saveZip": "Сохранить ZIP",
+    "backupFileFormat": "Формат файлов внутри архива",
     "selectManga": "Выбрать {{name}}",
     "uploadSingleChapter": "Загрузить одну главу",
     "uploadMultipleChapters": "Загрузить несколько глав",

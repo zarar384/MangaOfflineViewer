@@ -78,6 +78,7 @@
     "selectionControls": "Controles de selección",
     "exitSelection": "Salir del modo de selección",
     "saveZip": "Guardar ZIP",
+    "backupFileFormat": "Formato de los archivos dentro del archivo ZIP",
     "selectManga": "Seleccionar {{name}}",
     "uploadSingleChapter": "Subir un solo capítulo",
     "uploadMultipleChapters": "Subir varios capítulos",

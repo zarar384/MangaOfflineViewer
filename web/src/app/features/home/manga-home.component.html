@@ -110,11 +110,12 @@
     (pageChange)="onPageChange($event)">
     <button #deleteButton type="button" class="molv-btn molv-btn-red"
       [attr.aria-label]="'delete' | transloco"
-      [disabled]="selectedIds().size === 0 || isDeleting()"
-      (click)="openDeleteWindow()">{{ 'delete' | transloco }}</button>
-    <button type="button" class="molv-btn molv-btn-pink"
+      [disabled]="selectedIds().size === 0"
+      (click)="openBulkWindow('delete')">{{ 'delete' | transloco }}</button>
+    <button #saveZipButton type="button" class="molv-btn molv-btn-pink"
       [attr.aria-label]="'saveZip' | transloco"
-      disabled>{{ 'saveZip' | transloco }}</button>
+      [disabled]="selectedIds().size === 0"
+      (click)="openBulkWindow('save')">{{ 'saveZip' | transloco }}</button>
   </molv-pagination>
   }
 
@@ -127,50 +128,11 @@
   (closeWindow)="onEditWindowClose()">
 </edit-tab-window>
 
-<app-window
-  [visible]="showDeleteWindow()"
-  [modal]="true"
-  [returnFocusTo]="deleteButton?.nativeElement ?? null"
-  [title]="'deleteManga' | transloco"
-  [width]="'460px'"
-  [height]="'340px'"
-  [showClose]="true"
-  [closeDisabled]="isDeleting()"
-  [showHide]="false"
-  [blockBackground]="true"
-  [showTransparency]="false"
-  (close)="closeDeleteWindow()">
-  <div class="delete-confirmation">
-    <p class="delete-count">
-      {{ 'deleteSelectedCount' | transloco: { count: deleteDialogIds()?.size ?? 0 } }}
-    </p>
-    <p>{{ 'deleteIrreversible' | transloco }}</p>
-
-    @if (deleteBlurredCount()) {
-    <p class="delete-warning">
-      {{ 'deleteBlurredCount' | transloco: { count: deleteBlurredCount() } }}
-    </p>
-    }
-
-    @if (deletesEntireLibrary()) {
-    <p class="delete-warning delete-entire-warning">
-      {{ 'deleteEntireLibrary' | transloco }}
-    </p>
-    }
-
-    @if (deleteError()) {
-    <p class="delete-error" role="alert">{{ deleteError()! | transloco }}</p>
-    }
-
-    <div class="delete-confirmation-actions">
-      <button type="button" class="molv-btn"
-        [disabled]="isDeleting()"
-        (click)="closeDeleteWindow()">{{ 'cancel' | transloco }}</button>
-      <button type="button" class="molv-btn molv-btn-red"
-        [disabled]="isDeleting()"
-        (click)="confirmDelete()">
-        {{ (isDeleting() ? 'deleting' : 'delete') | transloco }}
-      </button>
-    </div>
-  </div>
-</app-window>
+<bulk-action-window
+  [isVisible]="showBulkWindow()"
+  [action]="bulkAction()"
+  [selectedIds]="bulkDialogIds()"
+  [returnFocusTo]="bulkReturnFocus"
+  (closeWindow)="onBulkWindowClose()"
+  (operationFinished)="onBulkOperationFinished($event)">
+</bulk-action-window>

@@ -26,15 +26,6 @@
 .library-refreshing { display:flex; align-items:center; justify-content:center; gap:8px; margin-bottom:16px; opacity:.75; }
 .library-refreshing molv-loader { width:42px; height:42px; overflow:hidden; }
 
-.delete-confirmation { display:flex; flex-direction:column; min-height:100%; color:#d6dcef; }
-.delete-confirmation p { margin:0 0 16px; line-height:1.45; }
-.delete-count { font-size:1.05em; font-weight:600; }
-.delete-warning { color:#ffc35b; }
-.delete-entire-warning { color:#ff8f9e; font-weight:600; }
-.delete-error { color:#ff5b70; }
-.delete-confirmation-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-top:auto; padding-top:8px; }
-.delete-confirmation-actions .molv-btn { width:100%; min-width:0; }
-
 @media (max-width:900px) {
   .manga-home { padding:18px; }
   .home-toolbar { margin-bottom:18px; }
@@ -51,7 +42,6 @@
   .selection-count { font-size:.9em; }
   .selection-desktop-actions { display:none; }
   .selection-mobile-actions { display:block; flex:1 1 auto; }
-  .delete-confirmation p { margin-bottom:12px; }
 }
 
 @media (max-height:520px) {
