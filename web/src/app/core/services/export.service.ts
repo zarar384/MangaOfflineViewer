@@ -13,6 +13,11 @@ import { Chapter } from '../models/chapter.model';
 import { createQPEncodeState, encodeQuotedPrintableChunk, finalizeQPEncode } from '../../shared/utils/quoted-printable-stream';
 import { createBase64EncodeState, encodeBase64Chunk, finalizeBase64Encode, createBase64DecodeState, decodeBase64Chunk } from '../../shared/utils/base64-stream';
 import { ExportOutput } from '../../shared/utils/export-output';
+import { ArtistsRepository } from '../repositories/artist.repository';
+import { TagsRepository } from '../repositories/tags.repository';
+import { ReadingProgressRepository } from '../repositories/reading-progress.repository';
+import { BookmarksRepository } from '../repositories/bookmark.repository';
+import { LibraryBackupMangaMetadata } from '../../shared/models/library-backup-metadata';
 
 type ExportPage = { id: number; chapterId?: number };
 type ExportStructure = { pages: ExportPage[]; chapters: Chapter[] };
@@ -48,7 +53,11 @@ export class ExportService {
 
     constructor(
         private chaptersRepo: ChaptersRepository,
-        private pagesRepo: PagesRepository
+        private pagesRepo: PagesRepository,
+        private artistsRepo: ArtistsRepository,
+        private tagsRepo: TagsRepository,
+        private progressRepo: ReadingProgressRepository,
+        private bookmarksRepo: BookmarksRepository
     ) { }
 
     async exportManga(tab: Tab | null, format: FileFormat): Promise<void> {
@@ -61,7 +70,8 @@ export class ExportService {
         let output: ExportOutput | undefined;
         try {
             output = await ExportOutput.create();
-            await this.writeManga(tab, format, output);
+            const structure = await this.getExportStructure(tab);
+            await this.writeManga(tab, format, output, structure);
 
             const { filename, mimeType } = this.getExportFile(tab, format);
             await output.download(
@@ -79,10 +89,86 @@ export class ExportService {
 
     // Keep content generation independent from downloading so a caller can route
     // one manga through another sequential writer without changing either format.
-    private async writeManga(tab: Tab, format: FileFormat, output: ExportWriter): Promise<void> {
-        const structure = await this.getExportStructure(tab);
-        if (format === FileFormat.MHTML) await this.exportMHTML(tab, structure, output);
-        else await this.exportArchive(tab, structure, output);
+    private async writeManga(
+        tab: Tab,
+        format: FileFormat,
+        output: ExportWriter,
+        structure: ExportStructure,
+        requireComplete = false
+    ): Promise<void> {
+        if (format === FileFormat.MHTML) await this.exportMHTML(tab, structure, output, requireComplete);
+        else await this.exportArchive(tab, structure, output, requireComplete);
+    }
+
+    async writeLibraryBackupManga(
+        tab: Tab,
+        format: FileFormat,
+        output: ExportWriter,
+        file: string,
+    ): Promise<LibraryBackupMangaMetadata> {
+        // Treat older manga without a mode as Single before looking up pages.
+        // Otherwise the export looks for chapters and can miss every page.
+        const backupTab: Tab = tab.mode === undefined ? { ...tab, mode: ViewMod.Single } : tab;
+        // Use one page order for the file, bookmarks and reading position.
+        const structure = await this.getExportStructure(backupTab);
+        await this.writeManga(backupTab, format, output, structure, true);
+        // Build metadata only after every page has been written.
+        return this.prepareLibraryBackupManga(backupTab, file, structure);
+    }
+
+    private async prepareLibraryBackupManga(
+        tab: Tab,
+        file: string,
+        structure: ExportStructure
+    ): Promise<LibraryBackupMangaMetadata> {
+        if (tab.id === undefined) throw new Error(`Cannot prepare backup metadata for unsaved manga "${tab.name}".`);
+
+        const [artists, tags, progress, bookmarks] = await Promise.all([
+            this.artistsRepo.getByIds(tab.artistIds ?? []),
+            this.tagsRepo.getByIds(tab.tagIds ?? []),
+            this.progressRepo.getForBackup(tab.id),
+            this.bookmarksRepo.getAll(tab.id)
+        ]);
+
+        // Database IDs are local to one IndexedDB instance.
+        // Page numbers stay valid when the manga is restored into another database.
+        const pageNumbers = new Map<number, number>();
+        structure.pages.forEach((page, index) => pageNumbers.set(page.id, index + 1));
+
+        const progressPageNumber = progress ? pageNumbers.get(progress.pageId) : undefined;
+        if (progress && progressPageNumber === undefined) {
+            throw new Error(`Cannot back up reading progress for "${tab.name}": page ${progress.pageId} is not in the export.`);
+        }
+
+        const backupBookmarks = bookmarks.map(bookmark => {
+            const pageNumber = pageNumbers.get(bookmark.pageId);
+            if (pageNumber === undefined) {
+                throw new Error(`Cannot back up bookmark "${bookmark.title ?? bookmark.id ?? bookmark.pageId}": page ${bookmark.pageId} is not in the export.`);
+            }
+            return {
+                pageNumber,
+                title: bookmark.title ?? '',
+                createdAt: bookmark.createdAt
+            };
+        });
+
+        return {
+            file,
+            name: tab.name,
+            description: tab.description ?? null,
+            mode: tab.mode!,
+            isBlurred: tab.isBlurred === true,
+            createdAt: tab.createdAt ?? null,
+            updatedAt: tab.updatedAt ?? null,
+            artists: artists.map(artist => artist.name),
+            tags: tags.map(tag => tag.name),
+            readingProgress: progress ? {
+                pageNumber: progressPageNumber!,
+                progress: progress.progress,
+                lastReadAt: progress.lastReadAt
+            } : null,
+            bookmarks: backupBookmarks
+        };
     }
 
     private getExportFile(tab: Tab, format: FileFormat): { filename: string; mimeType: string } {
@@ -93,7 +179,49 @@ export class ExportService {
         };
     }
 
-    private async exportMHTML(tab: Tab, structure: ExportStructure, output: ExportWriter): Promise<void> {
+    private getExportPageSource(
+        page: Page,
+        index: number,
+        requireComplete: boolean
+    ): { src: Blob | string; dataUrl: RegExpExecArray | null } | undefined {
+        const src = page.src;
+        const dataUrl = isIOS && typeof src === 'string' ? DATA_URL_HEADER.exec(src) : null;
+        const hasSupportedSource = src instanceof Blob || (typeof src === 'string' && !!dataUrl);
+        if (!requireComplete && hasSupportedSource) return { src, dataUrl };
+        if (!requireComplete) {
+            console.warn(`Unsupported page source for page ${index + 1}`);
+            return undefined;
+        }
+
+        let hasContent = src instanceof Blob && src.size > 0;
+        if (!hasContent && typeof src === 'string' && dataUrl) {
+            // Check only until the first payload byte; do not copy the base64 string.
+            for (let offset = dataUrl[0].length; offset < src.length; offset++) {
+                if (!/\s/.test(src[offset])) {
+                    hasContent = true;
+                    break;
+                }
+            }
+        }
+        if (hasSupportedSource && hasContent) return { src, dataUrl };
+
+        const reason = src === undefined || src === null
+            ? 'missing image source'
+            : src instanceof Blob
+                ? 'empty image'
+                : typeof src === 'string'
+                    ? 'empty or unsupported image source'
+                    : 'unsupported image source';
+        // A skipped page would shift bookmarks and reading progress on restore.
+        throw new Error(`Cannot back up page ${index + 1}: ${reason}.`);
+    }
+
+    private async exportMHTML(
+        tab: Tab,
+        structure: ExportStructure,
+        output: ExportWriter,
+        requireComplete = false
+    ): Promise<void> {
         const encoder = new TextEncoder();
         const subject = encodeMhtmlSubject(tab.name, encoder);
         await output.write(encoder.encode(
@@ -115,12 +243,11 @@ export class ExportService {
 
         for (let i = 0; i < structure.pages.length; i++) {
             const page = await this.readPage(structure.pages[i]);
-            const src = page.src;
-            const dataUrl = isIOS && typeof src === 'string' ? DATA_URL_HEADER.exec(src) : null;
-            if (!(src instanceof Blob) && (typeof src !== 'string' || !dataUrl)) {
-                console.warn(`Unsupported page source for page ${i + 1}`);
+            const source = this.getExportPageSource(page, i, requireComplete);
+            if (!source) {
                 continue;
             }
+            const { src, dataUrl } = source;
             const { mimeType } = await this.getPageImageFormat(src, dataUrl, page.name);
             await writeQP(`<div id="page-${i + 1}">\n<img src="data:${mimeType};base64,`);
 
@@ -156,7 +283,12 @@ export class ExportService {
         await output.write(encoder.encode(finalizeQPEncode(qpState)));
     }
 
-    private async exportArchive(tab: Tab, structure: ExportStructure, output: ExportWriter): Promise<void> {
+    private async exportArchive(
+        tab: Tab,
+        structure: ExportStructure,
+        output: ExportWriter,
+        requireComplete = false
+    ): Promise<void> {
         const assetNames = new Map<number, string>();
         // fflate's callback is synchronous. Drain every push before producing the next chunk;
         // an async callback/promise chain here would silently buffer the whole archive again.
@@ -185,12 +317,11 @@ export class ExportService {
         try {
             for (let i = 0; i < structure.pages.length; i++) {
                 const page = await this.readPage(structure.pages[i]);
-                const src = page.src;
-                const dataUrl = isIOS && typeof src === 'string' ? DATA_URL_HEADER.exec(src) : null;
-                if (!(src instanceof Blob) && (typeof src !== 'string' || !dataUrl)) {
-                    console.warn(`Unsupported page source for page ${i + 1}`);
+                const source = this.getExportPageSource(page, i, requireComplete);
+                if (!source) {
                     continue;
                 }
+                const { src, dataUrl } = source;
                 const { extension } = await this.getPageImageFormat(src, dataUrl, page.name);
                 const name = `${i + 1}.${extension}`;
                 assetNames.set(structure.pages[i].id, name);
