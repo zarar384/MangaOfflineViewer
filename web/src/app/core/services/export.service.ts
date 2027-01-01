@@ -13,6 +13,8 @@ import { Chapter } from '../models/chapter.model';
 import { createQPEncodeState, encodeQuotedPrintableChunk, finalizeQPEncode } from '../../shared/utils/quoted-printable-stream';
 import { createBase64EncodeState, encodeBase64Chunk, finalizeBase64Encode, createBase64DecodeState, decodeBase64Chunk } from '../../shared/utils/base64-stream';
 import { ExportOutput } from '../../shared/utils/export-output';
+import type { ExportWriter } from '../../shared/utils/export-writer';
+import { ZIP_LIMITS } from '../../shared/utils/zip-format';
 import { ArtistsRepository } from '../repositories/artist.repository';
 import { TagsRepository } from '../repositories/tags.repository';
 import { ReadingProgressRepository } from '../repositories/reading-progress.repository';
@@ -21,13 +23,9 @@ import { LibraryBackupMangaMetadata } from '../../shared/models/library-backup-m
 
 type ExportPage = { id: number; chapterId?: number };
 type ExportStructure = { pages: ExportPage[]; chapters: Chapter[] };
-type ExportWriter = Pick<ExportOutput, 'write'>;
 
 const EXPORT_CHUNK_BYTES = 256 * 1024;
 const DATA_URL_HEADER = /^data:([^;]+);base64,/;
-// fflate writes classic ZIP, not ZIP64. Fail before its 32/16-bit fields wrap around.
-const ZIP_MAX_BYTES = 0xffffffff;
-const ZIP_MAX_ENTRIES = 0xffff;
 
 function encodeMhtmlSubject(name: string, encoder: TextEncoder): string {
     const subject = name.replace(/[\x00-\x1f\x7f]+/g, ' ');
@@ -296,10 +294,11 @@ export class ExportService {
         let streamError: Error | undefined;
         let totalBytes = 0;
         let entryCount = 0;
+        // fflate writes classic ZIP, not ZIP64. Fail before its 32/16-bit fields wrap around.
         const zip = new Zip((error, chunk) => {
             if (error) { streamError = error; return; }
             totalBytes += chunk.length;
-            if (totalBytes >= ZIP_MAX_BYTES) {
+            if (totalBytes >= ZIP_LIMITS.classic) {
                 streamError = new Error('Export exceeds the classic ZIP size limit (4 GiB).');
             } else pending.push(chunk);
         });
@@ -310,7 +309,7 @@ export class ExportService {
             for (const chunk of chunks) await output.write(chunk);
         };
         const add = (entry: ZipInputFile) => {
-            if (++entryCount >= ZIP_MAX_ENTRIES) throw new Error('Export exceeds the classic ZIP entry limit.');
+            if (++entryCount >= ZIP_LIMITS.classicEntries) throw new Error('Export exceeds the classic ZIP entry limit.');
             zip.add(entry);
         };
 

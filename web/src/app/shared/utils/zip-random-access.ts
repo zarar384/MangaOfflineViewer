@@ -1,4 +1,5 @@
 import { Inflate, strFromU8 } from 'fflate';
+import { ZIP_LIMITS, ZIP_SIGNATURES, ZIP_SIZES, updateCrc } from './zip-format';
 
 /** Central-directory fields needed to read and verify one ZIP entry. */
 export interface ZipEntryInfo {
@@ -19,18 +20,18 @@ export interface ArchiveReadOptions {
   signal?: AbortSignal;
 }
 
-const EOCD_SIGNATURE = 0x06054b50;
-const ZIP64_EOCD_SIGNATURE = 0x06064b50;
-const ZIP64_LOCATOR_SIGNATURE = 0x07064b50;
-const CENTRAL_DIR_SIGNATURE = 0x02014b50;
-const LOCAL_FILE_SIGNATURE = 0x04034b50;
-const EOCD_SIZE = 22;
-const ZIP64_LOCATOR_SIZE = 20;
-const ZIP64_EOCD_SIZE = 56;
-const CENTRAL_HEADER_SIZE = 46;
-const LOCAL_HEADER_SIZE = 30;
-const MAX_COMMENT_SIZE = 0xffff;
-const ZIP64_SENTINEL = 0xffffffff;
+const EOCD_SIGNATURE = ZIP_SIGNATURES.end;
+const ZIP64_EOCD_SIGNATURE = ZIP_SIGNATURES.zip64End;
+const ZIP64_LOCATOR_SIGNATURE = ZIP_SIGNATURES.zip64Locator;
+const CENTRAL_DIR_SIGNATURE = ZIP_SIGNATURES.central;
+const LOCAL_FILE_SIGNATURE = ZIP_SIGNATURES.local;
+const EOCD_SIZE = ZIP_SIZES.end;
+const ZIP64_LOCATOR_SIZE = ZIP_SIZES.zip64Locator;
+const ZIP64_EOCD_SIZE = ZIP_SIZES.zip64End;
+const CENTRAL_HEADER_SIZE = ZIP_SIZES.centralHeader;
+const LOCAL_HEADER_SIZE = ZIP_SIZES.localHeader;
+const MAX_COMMENT_SIZE = ZIP_LIMITS.maxComment;
+const ZIP64_SENTINEL = ZIP_LIMITS.classic;
 const DIRECTORY_CHUNK_BYTES = 64 * 1024;
 const INFLATE_CHUNK_BYTES = 16 * 1024;
 // The caller receives one complete entry as a typed array. Bound that allocation
@@ -175,17 +176,6 @@ export async function readZipCentralDirectory(file: File, signal?: AbortSignal):
     offset += recordLength;
   }
   return entries;
-}
-
-const CRC_TABLE = Uint32Array.from({ length: 256 }, (_, index) => {
-  let value = index;
-  for (let bit = 0; bit < 8; bit++) value = (value >>> 1) ^ ((value & 1) ? 0xedb88320 : 0);
-  return value;
-});
-
-function updateCrc(crc: number, chunk: Uint8Array): number {
-  for (let i = 0; i < chunk.length; i++) crc = CRC_TABLE[(crc ^ chunk[i]) & 0xff] ^ (crc >>> 8);
-  return crc;
 }
 
 function checkAbort(signal?: AbortSignal): void {
