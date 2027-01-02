@@ -41,6 +41,8 @@
     "bookmarkTitle": "Bookmark Title",
     "readerControls": "Reader controls",
     "pageProgress": "Page {{current}} of {{total}}",
+    "mangaProgress": "Manga {{current}} of {{total}}",
+    "finalizingArchive": "Finalizing archive...",
     "update": "Update",
     "updateFailed": "Could not download the update. Try again or wait for the next automatic check.",
     "updateInstalling": "Downloading update…",

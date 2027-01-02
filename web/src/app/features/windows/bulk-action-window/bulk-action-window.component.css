@@ -1,4 +1,5 @@
-.bulk-confirmation { display:flex; flex-direction:column; min-height:100%; color:#d6dcef; }
+.bulk-confirmation,
+.bulk-export-progress { display:flex; flex-direction:column; min-height:100%; color:#d6dcef; }
 .bulk-confirmation p { margin:0 0 16px; line-height:1.45; }
 .delete-count { font-size:1.05em; font-weight:600; }
 .backup-format { display:flex; flex-direction:column; gap:8px; margin-bottom:16px; }
@@ -8,9 +9,18 @@
 .delete-confirmation-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-top:auto; padding-top:8px; }
 .delete-confirmation-actions .molv-btn { width:100%; min-width:0; }
 
+.bulk-export-progress p { margin:0 0 16px; line-height:1.45; text-align:center; }
+.export-progress-track { height:8px; margin:8px 0 16px; overflow:hidden; border-radius:4px; background:#343c56; }
+.export-progress-fill { display:block; height:100%; background:var(--accent1); border-radius:4px; transition:width .15s ease; }
+/* A new manga must reset immediately instead of animating backward. */
+.export-progress-track[aria-valuenow="0"] .export-progress-fill { transition:none; }
+.export-status { margin-top:auto !important; color:var(--accent1); font-weight:600; }
+.export-finalizing { margin-top:24px !important; color:var(--accent2); font-weight:600; }
+
 @media (max-width:600px) {
   .bulk-confirmation p { margin-bottom:12px; }
   .backup-format { margin-bottom:12px; }
+  .bulk-export-progress p { margin-bottom:12px; }
 }
 
 @media (max-height:520px) {
@@ -20,6 +30,8 @@
   .save-confirmation .backup-format { display:grid; grid-template-columns:minmax(0,1fr) minmax(150px,45%); align-items:center; gap:10px; margin-bottom:8px; }
   .save-confirmation .backup-format-label { min-width:0; }
   .save-confirmation .delete-confirmation-actions { padding-top:4px; }
+  .bulk-export-progress p { margin-bottom:8px; line-height:1.25; }
+  .export-progress-track { margin:4px 0 10px; }
 }
 
 @media (max-height:360px) and (orientation:landscape) {
@@ -27,4 +39,6 @@
   .save-confirmation p { margin-bottom:4px; }
   .save-confirmation .backup-format { margin-bottom:4px; }
   .save-confirmation .delete-confirmation-actions { padding-top:0; }
+  .bulk-export-progress p { margin-bottom:4px; }
+  .export-finalizing { margin-top:16px !important; }
 }

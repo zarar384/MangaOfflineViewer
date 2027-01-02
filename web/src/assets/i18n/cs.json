@@ -41,6 +41,8 @@
     "bookmarkTitle": "Název záložky",
     "readerControls": "Ovládání čtečky",
     "pageProgress": "Stránka {{current}} z {{total}}",
+    "mangaProgress": "Manga {{current}} z {{total}}",
+    "finalizingArchive": "Dokončování archivu...",
     "update": "Aktualizovat",
     "updateFailed": "Aktualizaci se nepodařilo stáhnout. Zkuste to znovu nebo počkejte na další automatickou kontrolu.",
     "updateInstalling": "Stahování aktualizace…",

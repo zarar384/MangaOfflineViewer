@@ -28,6 +28,14 @@ import { Zip64Writer } from '../../shared/utils/zip64-writer';
 
 type ExportPage = { id: number; chapterId?: number };
 type ExportStructure = { pages: ExportPage[]; chapters: Chapter[] };
+export type LibraryBackupExportProgress = {
+    manga: number;
+    mangas: number;
+    pages: number;
+    totalPages: number;
+    finalizing: boolean;
+};
+export type LibraryBackupProgressCallback = (progress: LibraryBackupExportProgress) => void;
 
 const EXPORT_CHUNK_BYTES = 256 * 1024;
 const DATA_URL_HEADER = /^data:([^;]+);base64,/;
@@ -77,7 +85,8 @@ export class ExportService {
     async exportLibraryBackup(
         selectedIds: ReadonlySet<number>,
         format: FileFormat,
-        handle?: FileSystemFileHandle
+        handle?: FileSystemFileHandle,
+        onProgress?: LibraryBackupProgressCallback
     ): Promise<void> {
         // Capture the selection before the first asynchronous operation.
         // Changes in the library must not affect the current backup.
@@ -91,7 +100,7 @@ export class ExportService {
 
             // Write one manga at a time to keep memory usage independent
             // of the number of selected titles.
-            for (const id of ids) {
+            for (const [index, id] of ids.entries()) {
                 const tab = await this.tabsRepo.get(id);
                 if (!tab) {
                     throw new Error(`Cannot create library backup: selected manga ${id} no longer exists.`);
@@ -102,11 +111,25 @@ export class ExportService {
                 usedFiles.add(file.toLowerCase());
                 const metadata = await archive.addFile(
                     file,
-                    entry => this.writeLibraryBackupManga(tab, format, entry, file)
+                    entry => this.writeLibraryBackupManga(
+                        tab,
+                        format,
+                        entry,
+                        file,
+                        (pages, totalPages) => onProgress?.({
+                            manga: index + 1,
+                            mangas: ids.length,
+                            pages,
+                            totalPages,
+                            finalizing: false
+                        })
+                    )
                 );
                 mangas.push(metadata);
             }
 
+            // Page progress ends before central-directory and destination close work begins.
+            onProgress?.({ manga: ids.length, mangas: ids.length, pages: 0, totalPages: 0, finalizing: true });
             // Write the manifest last. Only successfully exported manga
             // can be referenced by the backup metadata.
             const metadata = createLibraryBackupMetadata(format, mangas);
@@ -126,10 +149,14 @@ export class ExportService {
         format: FileFormat,
         output: ExportWriter,
         structure: ExportStructure,
-        requireComplete = false
+        requireComplete = false,
+        onPageProcessed?: (pages: number) => void
     ): Promise<void> {
-        if (format === FileFormat.MHTML) await this.exportMHTML(tab, structure, output, requireComplete);
-        else await this.exportArchive(tab, structure, output, requireComplete);
+        if (format === FileFormat.MHTML) {
+            await this.exportMHTML(tab, structure, output, requireComplete, onPageProcessed);
+        } else {
+            await this.exportArchive(tab, structure, output, requireComplete, onPageProcessed);
+        }
     }
 
     async writeLibraryBackupManga(
@@ -137,13 +164,23 @@ export class ExportService {
         format: FileFormat,
         output: ExportWriter,
         file: string,
+        onPageProgress?: (pages: number, totalPages: number) => void,
     ): Promise<LibraryBackupMangaMetadata> {
         // Treat older manga without a mode as Single before looking up pages.
         // Otherwise the export looks for chapters and can miss every page.
         const backupTab: Tab = tab.mode === undefined ? { ...tab, mode: ViewMod.Single } : tab;
         // Use one page order for the file, bookmarks and reading position.
         const structure = await this.getExportStructure(backupTab);
-        await this.writeManga(backupTab, format, output, structure, true);
+        // Reuse the structure already needed for backup metadata and page ordering.
+        onPageProgress?.(0, structure.pages.length);
+        await this.writeManga(
+            backupTab,
+            format,
+            output,
+            structure,
+            true,
+            pages => onPageProgress?.(pages, structure.pages.length)
+        );
         // Build metadata only after every page has been written.
         return this.prepareLibraryBackupManga(backupTab, file, structure);
     }
@@ -309,7 +346,8 @@ export class ExportService {
         tab: Tab,
         structure: ExportStructure,
         output: ExportWriter,
-        requireComplete = false
+        requireComplete = false,
+        onPageProcessed?: (pages: number) => void
     ): Promise<void> {
         const encoder = new TextEncoder();
         const subject = encodeMhtmlSubject(tab.name, encoder);
@@ -356,6 +394,8 @@ export class ExportService {
                 await writeQP(finalizeBase64Encode(state));
             }
             await writeQP(`" alt="Image ${i + 1}" style="display:block;margin:10px 0;">\n</div>\n\n`);
+            // A page is complete only after all of its encoded output has been written.
+            onPageProcessed?.(i + 1);
         }
 
         // Preserve unconditional index-based MHTML naming for legacy compatibility (AGENTS.md).
@@ -376,7 +416,8 @@ export class ExportService {
         tab: Tab,
         structure: ExportStructure,
         output: ExportWriter,
-        requireComplete = false
+        requireComplete = false,
+        onPageProcessed?: (pages: number) => void
     ): Promise<void> {
         const assetNames = new Map<number, string>();
         // fflate's callback is synchronous. Drain every push before producing the next chunk;
@@ -425,6 +466,8 @@ export class ExportService {
                 }
                 entry.push(new Uint8Array(0), true);
                 await drain();
+                // The final drain commits the page before progress advances.
+                onPageProcessed?.(i + 1);
             }
             const metadata = this.createMetadata(tab.mode, structure, page => assetNames.get(page.id));
             if (metadata) {

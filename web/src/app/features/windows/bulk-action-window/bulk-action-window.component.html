@@ -11,6 +11,32 @@
   [blockBackground]="true"
   [showTransparency]="false"
   (close)="onWindowClose()">
+  @if (action() === 'save' && exportProgress(); as progress) {
+  <div #progressView class="bulk-export-progress" tabindex="-1" cdkFocusRegionStart cdkFocusRegionEnd>
+    <p id="bulk-export-manga-progress" class="delete-count">
+      {{ 'mangaProgress' | transloco: { current: progress.manga, total: progress.mangas } }}
+    </p>
+    @if (progress.finalizing) {
+    <p class="export-finalizing">{{ 'finalizingArchive' | transloco }}</p>
+    }
+    @else {
+    <div class="export-progress-track"
+      role="progressbar"
+      aria-labelledby="bulk-export-manga-progress"
+      aria-valuemin="0"
+      [attr.aria-valuemax]="progress.totalPages"
+      [attr.aria-valuenow]="progress.pages"
+      [attr.aria-valuetext]="'pageProgress' | transloco: { current: progress.pages, total: progress.totalPages }">
+      <span class="export-progress-fill"
+        [style.width.%]="progress.totalPages ? progress.pages / progress.totalPages * 100 : 0">
+      </span>
+    </div>
+    <p>{{ 'pageProgress' | transloco: { current: progress.pages, total: progress.totalPages } }}</p>
+    }
+    <p class="export-status">{{ 'exporting' | transloco }}</p>
+  </div>
+  }
+  @else {
   <div class="bulk-confirmation"
     [class.save-confirmation]="action() === 'save'">
     <p class="delete-count">
@@ -68,4 +94,5 @@
       }
     </div>
   </div>
+  }
 </app-window>

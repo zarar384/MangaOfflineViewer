@@ -1,7 +1,11 @@
-import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges, computed, input, signal } from '@angular/core';
+import { Component, ElementRef, EventEmitter, Input, OnChanges, Output, SimpleChanges, ViewChild, computed, input, signal } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { TabsService } from '../../../core/services/tabs.service';
-import { ExportService, LIBRARY_BACKUP_FILENAME } from '../../../core/services/export.service';
+import {
+  ExportService,
+  LIBRARY_BACKUP_FILENAME,
+  LibraryBackupExportProgress
+} from '../../../core/services/export.service';
 import { LoadingService } from '../../../core/services/loading.service';
 import { UiStateService } from '../../../core/services/ui-state.service';
 import { FILE_FORMAT_OPTIONS, FileFormat } from '../../../shared/enums/file-format';
@@ -31,6 +35,12 @@ type SaveFilePickerWindow = Window & {
 export class BulkActionWindowComponent implements OnChanges {
   @Input() isVisible = false;
   @Input() returnFocusTo: HTMLElement | null = null;
+  @ViewChild('progressView')
+  set progressView(element: ElementRef<HTMLElement> | undefined) {
+    // The existing trap keeps this focus inside the modal; the setter runs
+    // only when the progress view is created or removed.
+    element?.nativeElement.focus();
+  }
 
   readonly action = input<BulkAction | null>(null);
   readonly selectedIds = input<ReadonlySet<number> | null>(null);
@@ -42,6 +52,7 @@ export class BulkActionWindowComponent implements OnChanges {
   readonly fileFormatOptions = FILE_FORMAT_OPTIONS;
   readonly bulkError = signal<string | null>(null);
   readonly isBulkOperationActive = signal(false);
+  readonly exportProgress = signal<LibraryBackupExportProgress | null>(null);
 
   // Cache selection-wide scans until the snapshot or library IDs change.
   readonly bulkBlurredCount = computed(() => {
@@ -93,6 +104,7 @@ export class BulkActionWindowComponent implements OnChanges {
 
   async confirmSaveZip(): Promise<void> {
     const format = this.backupFormat();
+    this.exportProgress.set(null);
     await this.runBulkOperation('save', 'errors.exportFailed', async ids => {
       const pickerWindow = window as Partial<SaveFilePickerWindow>;
       let handle: FileSystemFileHandle | undefined;
@@ -112,7 +124,12 @@ export class BulkActionWindowComponent implements OnChanges {
         }
       }
 
-      await this.exportService.exportLibraryBackup(ids, format, handle);
+      await this.exportService.exportLibraryBackup(
+        ids,
+        format,
+        handle,
+        progress => this.exportProgress.set(progress)
+      );
       return 'completed';
     });
   }
@@ -129,7 +146,8 @@ export class BulkActionWindowComponent implements OnChanges {
     // a second operation for the same snapshot.
     this.isBulkOperationActive.set(true);
     this.bulkError.set(null);
-    this.loading.show();
+    // The local export progress keeps the global loader from covering the active dialog.
+    if (action === 'delete') this.loading.show();
     let succeeded = false;
 
     try {
@@ -143,7 +161,8 @@ export class BulkActionWindowComponent implements OnChanges {
       this.bulkError.set(errorKey);
     } finally {
       this.isBulkOperationActive.set(false);
-      this.loading.hide();
+      if (action === 'delete') this.loading.hide();
+      if (action === 'save') this.exportProgress.set(null);
       if (succeeded) this.onWindowClose();
     }
   }

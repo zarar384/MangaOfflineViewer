@@ -41,6 +41,8 @@
     "bookmarkTitle": "Название закладки",
     "readerControls": "Управление чтением",
     "pageProgress": "Страница {{current}} из {{total}}",
+    "mangaProgress": "Манга {{current}} из {{total}}",
+    "finalizingArchive": "Завершение архива...",
     "update": "Обновить",
     "updateFailed": "Не удалось загрузить обновление. Повторите попытку или дождитесь автоматической проверки.",
     "updateInstalling": "Загрузка обновления…",
