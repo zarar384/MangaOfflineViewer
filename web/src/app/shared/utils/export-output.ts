@@ -12,11 +12,13 @@ export class ExportOutput {
     private handle?: FileSystemFileHandle;
     private temporaryName?: string;
     private writable?: FileSystemWritableFileStream;
+    private signal?: AbortSignal;
     private parts: Blob[] = [];
     private lastYield = performance.now();
 
-    static async create(fileHandle?: FileSystemFileHandle): Promise<ExportOutput> {
+    static async create(fileHandle?: FileSystemFileHandle, signal?: AbortSignal): Promise<ExportOutput> {
         const output = new ExportOutput();
+        output.signal = signal;
         if (fileHandle) {
             // Open the selected file only after export validation has completed.
             output.writable = await fileHandle.createWritable();
@@ -49,6 +51,7 @@ export class ExportOutput {
     }
 
     async write(chunk: Uint8Array<ArrayBuffer>): Promise<void> {
+        this.signal?.throwIfAborted();
         if (!chunk.length) return;
         if (this.writable) {
             // Await every direct file write so the stream retains backpressure.
@@ -66,6 +69,8 @@ export class ExportOutput {
             await sleepIfNeeded();
             this.lastYield = performance.now();
         }
+        // A requested cancellation is observed only after the active write settles.
+        this.signal?.throwIfAborted();
     }
 
     async download(filename: string, mimeType: string): Promise<void> {

@@ -34,6 +34,11 @@
     <p>{{ 'pageProgress' | transloco: { current: progress.pages, total: progress.totalPages } }}</p>
     }
     <p class="export-status">{{ 'exporting' | transloco }}</p>
+    @if (!progress.finalizing) {
+    <button type="button" class="molv-btn bulk-export-cancel"
+      [disabled]="exportCancellationRequested"
+      (click)="cancelExport()">{{ 'cancel' | transloco }}</button>
+    }
   </div>
   }
   @else {

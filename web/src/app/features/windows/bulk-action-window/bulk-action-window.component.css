@@ -16,6 +16,7 @@
 .export-progress-track[aria-valuenow="0"] .export-progress-fill { transition:none; }
 .export-status { margin-top:auto !important; color:var(--accent1); font-weight:600; }
 .export-finalizing { margin-top:24px !important; color:var(--accent2); font-weight:600; }
+.bulk-export-cancel { width:100%; min-width:0; margin-top:8px; }
 
 @media (max-width:600px) {
   .bulk-confirmation p { margin-bottom:12px; }
@@ -39,6 +40,8 @@
   .save-confirmation p { margin-bottom:4px; }
   .save-confirmation .backup-format { margin-bottom:4px; }
   .save-confirmation .delete-confirmation-actions { padding-top:0; }
-  .bulk-export-progress p { margin-bottom:4px; }
+  .bulk-export-progress p { margin-bottom:0; }
+  .export-progress-track { margin:2px 0 4px; }
+  .bulk-export-cancel { margin-top:4px; }
   .export-finalizing { margin-top:16px !important; }
 }

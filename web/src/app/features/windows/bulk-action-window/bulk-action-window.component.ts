@@ -37,10 +37,12 @@ export class BulkActionWindowComponent implements OnChanges {
   @Input() returnFocusTo: HTMLElement | null = null;
   @ViewChild('progressView')
   set progressView(element: ElementRef<HTMLElement> | undefined) {
+    this.progressElement = element;
     // The existing trap keeps this focus inside the modal; the setter runs
     // only when the progress view is created or removed.
     element?.nativeElement.focus();
   }
+  private progressElement?: ElementRef<HTMLElement>;
 
   readonly action = input<BulkAction | null>(null);
   readonly selectedIds = input<ReadonlySet<number> | null>(null);
@@ -53,6 +55,7 @@ export class BulkActionWindowComponent implements OnChanges {
   readonly bulkError = signal<string | null>(null);
   readonly isBulkOperationActive = signal(false);
   readonly exportProgress = signal<LibraryBackupExportProgress | null>(null);
+  private exportWork?: AbortController;
 
   // Cache selection-wide scans until the snapshot or library IDs change.
   readonly bulkBlurredCount = computed(() => {
@@ -106,32 +109,64 @@ export class BulkActionWindowComponent implements OnChanges {
     const format = this.backupFormat();
     this.exportProgress.set(null);
     await this.runBulkOperation('save', 'errors.exportFailed', async ids => {
+      const work = new AbortController();
+      this.exportWork = work;
       const pickerWindow = window as Partial<SaveFilePickerWindow>;
       let handle: FileSystemFileHandle | undefined;
-      if (typeof pickerWindow.showSaveFilePicker === 'function') {
-        try {
-          // Invoke the picker from the click's synchronous path to preserve user activation.
-          handle = await pickerWindow.showSaveFilePicker({
-            suggestedName: LIBRARY_BACKUP_FILENAME,
-            types: [{
-              description: 'ZIP archive',
-              accept: { 'application/zip': ['.zip'] }
-            }]
-          });
-        } catch (error) {
-          if (error instanceof DOMException && error.name === 'AbortError') return 'cancelled';
-          throw error;
+      try {
+        if (typeof pickerWindow.showSaveFilePicker === 'function') {
+          try {
+            // Invoke the picker from the click's synchronous path to preserve user activation.
+            handle = await pickerWindow.showSaveFilePicker({
+              suggestedName: LIBRARY_BACKUP_FILENAME,
+              types: [{
+                description: 'ZIP archive',
+                accept: { 'application/zip': ['.zip'] }
+              }]
+            });
+          } catch (error) {
+            if (error instanceof DOMException && error.name === 'AbortError') return 'cancelled';
+            throw error;
+          }
         }
-      }
 
-      await this.exportService.exportLibraryBackup(
-        ids,
-        format,
-        handle,
-        progress => this.exportProgress.set(progress)
-      );
-      return 'completed';
+        await this.exportService.exportLibraryBackup(
+          ids,
+          format,
+          handle,
+          progress => {
+            // Move focus before finalization removes the only focusable control.
+            if (progress.finalizing &&
+                document.activeElement instanceof HTMLElement &&
+                document.activeElement.classList.contains('bulk-export-cancel')) {
+              this.progressElement?.nativeElement.focus();
+            }
+            this.exportProgress.set(progress);
+          },
+          work.signal
+        );
+        return 'completed';
+      } catch (error) {
+        // Only the exact controller reason is user cancellation; filesystem
+        // AbortError instances remain real export failures.
+        if (work.signal.aborted && error === work.signal.reason) return 'cancelled';
+        throw error;
+      } finally {
+        if (this.exportWork === work) this.exportWork = undefined;
+      }
     });
+  }
+
+  get exportCancellationRequested(): boolean {
+    return this.exportWork?.signal.aborted === true;
+  }
+
+  cancelExport(): void {
+    // Finalization closes the destination and is no longer cancellable.
+    if (this.exportProgress()?.finalizing) return;
+    // Keep focus inside the dialog before disabling the cancel button.
+    this.progressElement?.nativeElement.focus();
+    this.exportWork?.abort();
   }
 
   private async runBulkOperation(

@@ -86,7 +86,8 @@ export class ExportService {
         selectedIds: ReadonlySet<number>,
         format: FileFormat,
         handle?: FileSystemFileHandle,
-        onProgress?: LibraryBackupProgressCallback
+        onProgress?: LibraryBackupProgressCallback,
+        signal?: AbortSignal
     ): Promise<void> {
         // Capture the selection before the first asynchronous operation.
         // Changes in the library must not affect the current backup.
@@ -101,6 +102,7 @@ export class ExportService {
             // Write one manga at a time to keep memory usage independent
             // of the number of selected titles.
             for (const [index, id] of ids.entries()) {
+                signal?.throwIfAborted();
                 const tab = await this.tabsRepo.get(id);
                 if (!tab) {
                     throw new Error(`Cannot create library backup: selected manga ${id} no longer exists.`);
@@ -122,12 +124,14 @@ export class ExportService {
                             pages,
                             totalPages,
                             finalizing: false
-                        })
+                        }),
+                        signal
                     )
                 );
                 mangas.push(metadata);
             }
 
+            signal?.throwIfAborted();
             // Page progress ends before central-directory and destination close work begins.
             onProgress?.({ manga: ids.length, mangas: ids.length, pages: 0, totalPages: 0, finalizing: true });
             // Write the manifest last. Only successfully exported manga
@@ -139,7 +143,7 @@ export class ExportService {
             await archive.finish();
 
             return { filename: LIBRARY_BACKUP_FILENAME, mimeType: 'application/zip' };
-        }, handle);
+        }, handle, signal);
     }
 
     // Keep content generation independent from downloading so a caller can route
@@ -150,12 +154,13 @@ export class ExportService {
         output: ExportWriter,
         structure: ExportStructure,
         requireComplete = false,
-        onPageProcessed?: (pages: number) => void
+        onPageProcessed?: (pages: number) => void,
+        signal?: AbortSignal
     ): Promise<void> {
         if (format === FileFormat.MHTML) {
-            await this.exportMHTML(tab, structure, output, requireComplete, onPageProcessed);
+            await this.exportMHTML(tab, structure, output, requireComplete, onPageProcessed, signal);
         } else {
-            await this.exportArchive(tab, structure, output, requireComplete, onPageProcessed);
+            await this.exportArchive(tab, structure, output, requireComplete, onPageProcessed, signal);
         }
     }
 
@@ -165,12 +170,14 @@ export class ExportService {
         output: ExportWriter,
         file: string,
         onPageProgress?: (pages: number, totalPages: number) => void,
+        signal?: AbortSignal,
     ): Promise<LibraryBackupMangaMetadata> {
         // Treat older manga without a mode as Single before looking up pages.
         // Otherwise the export looks for chapters and can miss every page.
         const backupTab: Tab = tab.mode === undefined ? { ...tab, mode: ViewMod.Single } : tab;
         // Use one page order for the file, bookmarks and reading position.
         const structure = await this.getExportStructure(backupTab);
+        signal?.throwIfAborted();
         // Reuse the structure already needed for backup metadata and page ordering.
         onPageProgress?.(0, structure.pages.length);
         await this.writeManga(
@@ -179,10 +186,13 @@ export class ExportService {
             output,
             structure,
             true,
-            pages => onPageProgress?.(pages, structure.pages.length)
+            pages => onPageProgress?.(pages, structure.pages.length),
+            signal
         );
         // Build metadata only after every page has been written.
-        return this.prepareLibraryBackupManga(backupTab, file, structure);
+        const metadata = await this.prepareLibraryBackupManga(backupTab, file, structure);
+        signal?.throwIfAborted();
+        return metadata;
     }
 
     private async prepareLibraryBackupManga(
@@ -251,7 +261,8 @@ export class ExportService {
     private async runExport(
         format: FileFormat,
         create: (output: ExportOutput) => Promise<{ filename: string; mimeType: string }>,
-        handle?: FileSystemFileHandle
+        handle?: FileSystemFileHandle,
+        signal?: AbortSignal
     ): Promise<void> {
         if (this.exporting) throw new Error('An export is already in progress.');
         if (![FileFormat.MHTML, FileFormat.ZIP, FileFormat.CBZ].includes(format)) {
@@ -261,8 +272,10 @@ export class ExportService {
         this.exporting = true;
         let output: ExportOutput | undefined;
         try {
-            output = await ExportOutput.create(handle);
+            output = await ExportOutput.create(handle, signal);
+            signal?.throwIfAborted();
             const download = await create(output);
+            signal?.throwIfAborted();
             await output.download(download.filename, download.mimeType);
         } catch (error) {
             try {
@@ -347,7 +360,8 @@ export class ExportService {
         structure: ExportStructure,
         output: ExportWriter,
         requireComplete = false,
-        onPageProcessed?: (pages: number) => void
+        onPageProcessed?: (pages: number) => void,
+        signal?: AbortSignal
     ): Promise<void> {
         const encoder = new TextEncoder();
         const subject = encodeMhtmlSubject(tab.name, encoder);
@@ -369,6 +383,7 @@ export class ExportService {
         await writeQP(`<!DOCTYPE html>\n<html>\n<head>\n<title>${title}</title>\n<meta charset="utf-8">\n</head>\n<body>\n`);
 
         for (let i = 0; i < structure.pages.length; i++) {
+            signal?.throwIfAborted();
             const page = await this.readPage(structure.pages[i]);
             const source = this.getExportPageSource(page, i, requireComplete);
             if (!source) {
@@ -417,7 +432,8 @@ export class ExportService {
         structure: ExportStructure,
         output: ExportWriter,
         requireComplete = false,
-        onPageProcessed?: (pages: number) => void
+        onPageProcessed?: (pages: number) => void,
+        signal?: AbortSignal
     ): Promise<void> {
         const assetNames = new Map<number, string>();
         // fflate's callback is synchronous. Drain every push before producing the next chunk;
@@ -447,6 +463,7 @@ export class ExportService {
 
         try {
             for (let i = 0; i < structure.pages.length; i++) {
+                signal?.throwIfAborted();
                 const page = await this.readPage(structure.pages[i]);
                 const source = this.getExportPageSource(page, i, requireComplete);
                 if (!source) {
