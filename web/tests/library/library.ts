@@ -3,6 +3,7 @@ import { DB_NAME } from '../../src/app/core/db.config';
 
 type DatabaseOperation =
   | { type: 'library'; count: number; options: { blurredId?: number; hideBlurred?: boolean } }
+  | { type: 'seed-backup-library' }
   | { type: 'seed-delete-graph'; ids: readonly number[] }
   | { type: 'read-delete-graph'; ids: readonly number[] }
   | { type: 'add-tab'; id: number };
@@ -36,6 +37,62 @@ async function useTestDatabase(page: Page, operation: DatabaseOperation) {
         tx.oncomplete = () => resolve();
         tx.onabort = () => reject(tx.error);
       });
+    } else if (operation.type === 'seed-backup-library') {
+      const canvas = document.createElement('canvas');
+      canvas.width = 16;
+      canvas.height = 16;
+      const context = canvas.getContext('2d')!;
+      const expectedPages: Record<number, string> = {};
+      const pages: { id: number; tabId: number; chapterId: number | null; chapterOrder: number; order: number; name: string; base64: string }[] = [];
+
+      const addPage = (id: number, tabId: number, chapterId: number | null, chapterOrder: number, order: number) => {
+        context.fillStyle = `rgb(${id * 17 % 256}, ${id * 37 % 256}, ${id * 61 % 256})`;
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        const base64 = canvas.toDataURL('image/png').split(',', 2)[1];
+        expectedPages[id] = base64;
+        pages.push({ id, tabId, chapterId, chapterOrder, order, name: `${order}.png`, base64 });
+      };
+
+      // Keep IDs out of reading order so sorting by database ID
+      // cannot accidentally pass the export tests.
+      addPage(102, 1, null, -1, 1);
+      addPage(101, 1, null, -1, 2);
+      addPage(204, 2, 22, 1, 1);
+      addPage(203, 2, 22, 1, 2);
+      addPage(202, 2, 21, 2, 1);
+      addPage(201, 2, 21, 2, 2);
+
+      const tx = db.transaction(['tabs', 'chapters', 'pages'], 'readwrite');
+      const tabs = tx.objectStore('tabs');
+      const chapters = tx.objectStore('chapters');
+      const pageStore = tx.objectStore('pages');
+      tabs.put({ id: 1, name: 'Single Backup', mode: 'single', createdAt: 1, updatedAt: 1 });
+      tabs.put({ id: 2, name: 'Chapter Backup', mode: 'chapters', createdAt: 2, updatedAt: 2 });
+      tabs.put({ id: 3, name: 'Unselected Backup', mode: 'single', createdAt: 3, updatedAt: 3 });
+      chapters.add({ id: 22, tabId: 2, title: 'Opening', order: 1, createdAt: 2, updatedAt: 2 });
+      chapters.add({ id: 21, tabId: 2, title: 'Finale', order: 2, createdAt: 2, updatedAt: 2 });
+
+      const useDataUrl = /iPhone|iPad|iPod/.test(navigator.userAgent);
+      for (const page of pages) {
+        // Cover both persisted source forms supported by export.
+        pageStore.add({
+          id: page.id,
+          tabId: page.tabId,
+          chapterId: page.chapterId,
+          chapterOrder: page.chapterOrder,
+          order: page.order,
+          name: page.name,
+          src: useDataUrl
+            ? `data:image/png;base64,${page.base64}`
+            : new Blob([Uint8Array.from(atob(page.base64), character => character.charCodeAt(0))], { type: 'image/png' })
+        });
+      }
+      await new Promise<void>((resolve, reject) => {
+        tx.oncomplete = () => resolve();
+        tx.onabort = () => reject(tx.error);
+      });
+      db.close();
+      return expectedPages;
     } else if (operation.type === 'seed-delete-graph') {
       const stores = ['pages', 'bookmarks', 'chapters', 'userTabs', 'readingProgress'];
       const tx = db.transaction(stores, 'readwrite');
@@ -121,6 +178,13 @@ export async function createLibrary(
 
 export async function seedDeleteGraph(page: Page, ids: readonly number[]): Promise<void> {
   await useTestDatabase(page, { type: 'seed-delete-graph', ids });
+}
+
+export async function seedBackupLibrary(page: Page): Promise<Record<number, string>> {
+  const expectedPages = await useTestDatabase(page, { type: 'seed-backup-library' });
+  await page.reload();
+  await expect(page.locator('.card')).toHaveCount(3);
+  return expectedPages as Record<number, string>;
 }
 
 export async function readDeleteGraph(
